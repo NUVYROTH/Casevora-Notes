@@ -2,7 +2,8 @@
 'use strict';
 const DB_NAME = 'casevora-notes'; // 與同網域的其他 Casevora 網站分開，互不影響
 const REC = new Map();            // 所有筆記（不含圖片原檔）的記憶體副本
-const CFG = { ticketPrefix: 'CN', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'BTC、ETH、黃金', terms: '1m、5m、15m、1H、4H、天圖、月線、FVG 失衡區、OB 訂單塊、BPR、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→', aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
+const OLD_TERMS = '1m、5m、15m、1H、4H、天圖、月線、FVG 失衡區、OB 訂單塊、BPR、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→', DEF_TERMS = '1m、5m、15m、1H、4H、天圖、月線、市場結構、FVG 失衡區、IFVG 反向價值缺口、OB 訂單塊、MB 緩解塊、RJB 拒絕塊、BPR 價格平衡區間、PDA、折價區、溢價區、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→';
+const CFG = { ticketPrefix: 'CN', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'BTC、ETH、黃金', terms: DEF_TERMS, aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
 const DEVICE_ONLY = ['aiToken', 'lastBackup', 'lastChange']; // 不寫進備份檔
 let dbp;
 function openDB() {
@@ -52,6 +53,7 @@ const saveCfg = () => dbPut('meta', { key: 'cfg', v: clone(CFG) }).catch(e => to
 async function loadAll() {
   const [rs, m] = await Promise.all([dbAll('records'), dbGet('meta', 'cfg')]);
   if (m) Object.assign(CFG, m.v);
+  if (CFG.terms === OLD_TERMS) CFG.terms = DEF_TERMS;
   REC.clear(); rs.forEach(r => REC.set(r.id, r));
 }
 const live = (type) => [...REC.values()].filter(r => !r.deletedAt && (!type || r.type === type));
