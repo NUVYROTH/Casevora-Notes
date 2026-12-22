@@ -1,4 +1,4 @@
-/* 色彩與字體跟「記帳幫手」一樣：奶黃底、咖啡色字、隨峰體；三個模組各用一色當「索引標籤」 */
+/* 色彩與字體跟「記帳幫手」同一套，可在設定選色調與字體（js/look.js 會覆寫下面的預設值）；三個模組各用一色當「索引標籤」 */
 :root{--ink:#3d2e10;--soft:#76623a;--line:#f3e2b0;--ground:#fffbef;--paper:#fff;--brand:#b07f00;--brand-d:#835f00;--brand-soft:#fcefc8;--tint:#fff6dc;--live:#d9534f;--class:#3f9d71;--ticket:#b07f00;--late:#d9534f;--mc:var(--ink);--fs:16px;--side:232px;--font:"ThePeak","Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
 [data-fs=s]{--fs:15px}[data-fs=l]{--fs:18px}
 .m-live,.n-live{--mc:var(--live)}.m-class,.n-class{--mc:var(--class)}.m-ticket,.n-ticket{--mc:var(--ticket)}
@@ -9,7 +9,7 @@ a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}button{c
 :focus-visible{outline:3px solid #b07f00;outline-offset:2px}[hidden]{display:none!important}
 .muted{color:var(--soft);font-size:.9rem}.late{color:var(--late);font-weight:700}
 #app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh}
-#side{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradient(180deg,#fff0b8,#f0c45a);color:#3d2e10;display:flex;flex-direction:column;padding:18px 0 14px 14px;overflow-y:auto;gap:18px}
+#side{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradient(180deg,var(--tint),var(--hd1));color:#3d2e10;display:flex;flex-direction:column;padding:18px 0 14px 14px;overflow-y:auto;gap:18px}
 .brand{display:flex;gap:10px;align-items:center;text-decoration:none;font-size:.8rem;line-height:1.4}.brand b{display:block;font-size:1.1rem;font-weight:800;color:var(--brand-d);letter-spacing:.5px}.brand img{border-radius:9px}
 #side nav a{display:flex;gap:12px;align-items:center;padding:10px 14px;text-decoration:none;border-radius:10px 0 0 10px;border-left:5px solid transparent}#side nav a>span{font-size:1.25rem;line-height:1}
 #side nav a:hover{background:rgba(255,255,255,.5)}#side nav a.on{background:var(--ground);color:var(--ink);font-weight:700;border-left-color:var(--mc)}
@@ -91,3 +91,17 @@ input:not([type=checkbox],[type=radio]),select,textarea,.rich{font-size:max(16px
 input:not([type=checkbox],[type=radio]):focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
 .tag{background:var(--brand-soft);color:var(--brand-d);border-radius:999px;font-weight:700}
 h1,h2{font-weight:800}
+/* 設定 → 外觀 */
+@font-face{font-family:"ThePeakPrev";src:url("../fonts/thepeak-preview.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"MarukoPrev";src:url("../fonts/maruko-preview.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"ZhuquePrev";src:url("../fonts/zhuque-preview.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"AllSetoPrev";src:url("../fonts/allseto-preview.woff2") format("woff2");font-display:swap}
+.brand img{border-radius:14px;background:rgba(255,255,255,.6);object-fit:contain}
+.looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0 18px}
+.lk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;border:2px solid var(--line);border-radius:18px;background:var(--paper);text-align:center;color:var(--ink);font:inherit}
+.lk:hover{border-color:var(--lk,var(--brand))}.lk.on{border:3px solid var(--lk,var(--brand));box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.lk img{width:76px;height:76px;border-radius:18px;background:#fff;object-fit:contain}.lk b{font-size:1.05rem}
+.lk .pill{border-radius:999px;padding:0 10px;font-size:.85rem;font-weight:700}.lk .sw{display:flex;gap:4px}.lk .sw i{width:16px;height:16px;border-radius:50%}
+.lk small{font-size:.82rem;color:var(--soft)}.lk em{font-style:normal;font-weight:700;color:var(--lk,var(--brand));font-size:.85rem}
+.fonts .lk{align-items:flex-start;text-align:left}.fonts .ic{font-size:1.4rem;line-height:1}.fonts .pv{font-size:1.3rem}
+#side nav a.on{background:var(--ground)}.btn.pri{box-shadow:0 2px 6px rgba(0,0,0,.08)}
