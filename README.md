@@ -1,4 +1,4 @@
-# Casevora-Notes｜學習與工作筆記
+# Casevora-Notes｜外匯交易學習筆記
 
 整理直播重點、上課重點與開單紀錄的個人筆記網站。純前端，不需要安裝套件或編譯，直接放上 GitHub Pages 就能用。
 

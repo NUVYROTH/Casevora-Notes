@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     go('home'); ok('首頁顯示五項統計',g.locator('.stats a').count()==5); shot('home_empty')
     # 直播
     go('live/new'); ok('空白新增不會留下紀錄',g.evaluate('REC.size')==0)
-    g.fill(F('title'),'測試直播：盤整區間怎麼看'); g.fill(F('url'),'https://youtube.com/live/pT-uKRbZuA4?feature=share'); g.fill(F('speaker'),'王小明'); g.select_option(F('cat'),'知識學習')
+    g.fill(F('title'),'測試直播：盤整區間怎麼看'); g.fill(F('url'),'https://youtube.com/live/pT-uKRbZuA4?feature=share'); g.fill(F('speaker'),'王小明'); g.select_option(F('cat'),'行情復盤')
     ok('辨識 YouTube 網址',g.locator('[data-act=ytPlay]').count()==1)
     ed=g.locator('.rich.main').first; ed.click(); g.keyboard.type('核心觀念'); g.click('[data-ed=block][data-v=h2]'); g.keyboard.press('End'); g.keyboard.press('Enter'); g.click('[data-ed=block][data-v=p]')
     g.keyboard.type('先看區間'); g.keyboard.press('Shift+Home'); g.click('[data-ed=bold]'); g.click('[data-ed=color] >> nth=0'); g.click('[data-ed=mark] >> nth=0'); g.keyboard.press('End'); g.keyboard.press('Enter'); g.click('[data-ed=clear]')
@@ -89,8 +89,8 @@ with sync_playwright() as pw:
     ok('關閉重開後內容完全相同',g.evaluate("JSON.stringify(REC.get(V.rec.id).f)")==before); ok('重開後圖片正常顯示',g.evaluate("[...document.querySelectorAll('.rich figure img')].every(i=>i.naturalWidth>0)"))
     g.fill(F('title'),'改過標題馬上關掉'); g.close(run_before_unload=False); g=ctx.new_page(); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); go('live/'+rid); ok('輸入後立刻關閉也不遺失',g.input_value(F('title'))=='改過標題馬上關掉',g.input_value(F('title')))
     # 上課
-    go('class/new'); g.fill(F('title'),'測試課程：食品安全管制'); g.fill('[data-chtitle]','危害分析'); g.locator('.chap .rich').first.click(); g.keyboard.type('溫度管制要記錄'); g.click('.chap [data-act=openRich][data-label="法規及標準"]'); g.keyboard.type('以主管機關公告為準')
-    g.click('[data-act=chAdd]'); g.locator('[data-chtitle]').nth(1).fill('第二章主題'); g.click('.chap >> nth=1 >> [data-act=chUp]'); ok('章節可新增與排序，內容不遺失',g.input_value('[data-chtitle] >> nth=1')=='危害分析' and '溫度管制' in g.inner_text('.chap >> nth=1'))
+    go('class/new'); g.fill(F('title'),'測試課程：SMC 訂單塊'); g.fill('[data-chtitle]','訂單塊'); g.locator('.chap .rich').first.click(); g.keyboard.type('最後一根反向K線'); g.click('.chap [data-act=openRich][data-label="進出場與停損規則"]'); g.keyboard.type('停損放在訂單塊外')
+    g.click('[data-act=chAdd]'); g.locator('[data-chtitle]').nth(1).fill('第二章主題'); g.click('.chap >> nth=1 >> [data-act=chUp]'); ok('章節可新增與排序，內容不遺失',g.input_value('[data-chtitle] >> nth=1')=='訂單塊' and '反向K線' in g.inner_text('.chap >> nth=1'))
     pick('.fgroup[data-group="files.board"] [data-act=gAdd]',pics); g.wait_for_selector('.gpic >> nth=2'); g.fill('#tagIn','投資'); g.keyboard.press('Enter'); saved(); ok('相同標籤會互相連結',g.locator('.rel li').count()==1); shot('class_full',full=True)
     go('class/new'); g.locator('.chap .rich').first.click(); g.keyboard.type('先打字'); g.click('[data-ed=ul]'); g.keyboard.type('再變清單'); ok('打字後改成清單，游標位置不變',g.inner_text('.chap .rich >> nth=0').strip()=='先打字再變清單'); g.evaluate('V.dirty=false')
     # 開單
@@ -110,7 +110,7 @@ with sync_playwright() as pw:
     for k,v in (('unit','品保課'),('owner','陳大同'),('cat','設備異常')): g.select_option(f'[data-f={k}]',v); ok(f'依{k}篩選',cnt()==1); g.click('[data-act=clearF]'); g.wait_for_timeout(150)
     g.fill('[data-f=q]',no); ok('依編號搜尋',cnt()==1); g.fill('[data-f=q]',''); g.fill('[data-f=to]',str(today-timedelta(10))); ok('依日期搜尋',cnt()==1); g.click('[data-act=clearF]'); g.wait_for_timeout(150)
     g.select_option('[data-f=dir]','asc'); ok('日期排序','標籤貼錯' in g.inner_text('.row >> nth=0'))
-    for q,n in (('風扇',1),('投資',2),('溫度管制 危害',1),('盤面截圖',1),('範例商品 做多',1),('不存在的字',0)): g.fill('#q',q); g.keyboard.press('Enter'); g.wait_for_timeout(250); ok(f'全文搜尋「{q}」',cnt()==n,str(cnt()))
+    for q,n in (('風扇',1),('投資',2),('反向K線 訂單塊',1),('盤面截圖',1),('範例商品 做多',1),('不存在的字',0)): g.fill('#q',q); g.keyboard.press('Enter'); g.wait_for_timeout(250); ok(f'全文搜尋「{q}」',cnt()==n,str(cnt()))
     go('home'); ok('首頁數字正確',[x for x in g.locator('.stats strong').all_inner_texts()]==['1','1','2','0','1'],str(g.locator('.stats strong').all_inner_texts())); shot('home')
     # 閱讀與 PDF
     go('live/'+rid); g.click('.seg label:has-text("閱讀")'); g.wait_for_timeout(300); shot('read',full=True); ok('閱讀畫面有盈虧比與圖片','3：1' in g.inner_text('.reader-doc') and g.locator('.reader-doc .gpic').count()==5); g.locator('.reader figure img').first.click(); ok('閱讀時點圖放大',g.locator('.lbx[open]').count()==1); g.click('.lbx [data-l="0"]')

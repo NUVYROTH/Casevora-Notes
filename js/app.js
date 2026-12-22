@@ -4,7 +4,7 @@ const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['cla
 const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`;
-  $('#side').innerHTML = `<a class="brand" href="#/home"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>Casevora-Notes</b>學習與工作筆記</span></a><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
+  $('#side').innerHTML = `<a class="brand" href="#/home"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>Casevora-Notes</b>外匯交易學習筆記</span></a><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
   $('#bottom').innerHTML = NAV.map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}"><span aria-hidden="true">${i}</span>${t.slice(0, 2)}</a>`).join('') + '<button data-act="openSide"><span aria-hidden="true">☰</span>更多</button>';
 }
 Object.assign(ACT, { openSide() { document.body.classList.add('side'); }, closeSide() { document.body.classList.remove('side'); } });

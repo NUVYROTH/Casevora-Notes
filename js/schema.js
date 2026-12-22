@@ -4,10 +4,11 @@ const STATUS = ['待處理', '處理中', '待效果確認', '改善無效／重
 const STATUS_CLS = { '待處理': 's-todo', '處理中': 's-doing', '待效果確認': 's-check', '改善無效／重新改善': 's-redo', '已結案': 's-done' };
 const TRACK_STAGES = ['現場查核', '當下處理', '矯正措施', '預防措施', '效果確認', '聯繫溝通', '其他'];
 const DEFAULT_CATS = {
-  live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'],
-  class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'],
+  live: ['行情復盤', '今日規劃', 'SMC 教學', '交易心法', '其他'],
+  class: ['SMC 基礎課程', '外匯課程', '直播課程', '其他'],
   ticket: ['不具合點指摘', '異常矯正與處理', '客訴案件', '內部稽核缺失', '外部稽核缺失', '現場衛生缺失', '設備異常', '文件修訂', '其他']
 };
+const OLD_CATS = { live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'], class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'] };
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
 const MODULES = {
   live: {
@@ -28,14 +29,14 @@ const MODULES = {
     sections: [
       { id: 'info', title: '課程資料', fields: [
         F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：09:00–12:00' }),
-        F('teacher', '講師姓名', 'text', { suggest: 1 }), F('host', '主辦單位', 'text', { suggest: 1 }), F('cat', '課程分類', 'cat'), F('place', '課程地點', 'text', { suggest: 1 }),
+        F('teacher', '講師姓名', 'text', { suggest: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
         F('intro', '課程簡介', 'area', { full: 1 })] },
       { id: 'content', title: '第一部分：課程內容', fields: [F('chapters', '章節', 'chapters')] },
       { id: 'learn', title: '第二部分：學習重點', fields: [
         F('learned', '今日學到什麼', 'rich', { main: 1 }), F('keyIdeas', '重要觀念整理', 'rich'), F('unclear', '自己不懂的地方', 'rich'),
-        F('verify', '需要進一步查證的內容', 'rich'), F('apply', '可以應用在工作上的知識', 'rich')] },
-      { id: 'files', title: '第三部分：圖片及教材', fields: [
-        F('slides', '上課簡報照片', 'files'), F('board', '黑板或白板照片', 'files'), F('handout', '講義照片', 'files'), F('site', '現場實務照片', 'files'), F('files', '課程教材及其他附件', 'files')] },
+        F('verify', '需要回測或驗證的內容', 'rich'), F('apply', '可以用在交易上的做法', 'rich')] },
+      { id: 'files', title: '第三部分：圖表及教材', fields: [
+        F('slides', '課程畫面截圖', 'files'), F('board', '圖表標註截圖', 'files'), F('handout', '講義或教材', 'files'), F('site', '實盤範例截圖', 'files'), F('files', '其他附件', 'files')] },
       { id: 'script', title: '逐字稿與 AI 整理', fields: [F('transcript', '課堂逐字稿（選填）', 'transcript')] }]
   },
   ticket: {
@@ -55,7 +56,7 @@ const MODULES = {
       { id: 'log', title: '修改歷史', fields: [F('log', '修改歷史', 'log')] }]
   }
 };
-const CH_FIELDS = [F('teach', '老師講解內容', 'rich', { main: 1 }), F('concept', '重要觀念', 'rich'), F('know', '專業知識', 'rich'), F('law', '法規及標準', 'rich'), F('cases', '實際案例', 'rich')];
+const CH_FIELDS = [F('teach', '老師講解內容', 'rich', { main: 1 }), F('concept', '重要觀念', 'rich'), F('know', '在圖上怎麼辨認', 'rich'), F('law', '進出場與停損規則', 'rich'), F('cases', '圖表範例', 'rich')];
 const fieldsOf = m => MODULES[m].sections.flatMap(s => s.fields);
 const fieldLabel = (m, k) => (fieldsOf(m).find(f => f.k === k) || {}).label || k;
 const isType = t => Object.prototype.hasOwnProperty.call(MODULES, t);

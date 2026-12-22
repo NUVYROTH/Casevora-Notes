@@ -54,6 +54,7 @@ async function loadAll() {
   const [rs, m] = await Promise.all([dbAll('records'), dbGet('meta', 'cfg')]);
   if (m) Object.assign(CFG, m.v);
   if (CFG.terms === OLD_TERMS) CFG.terms = DEF_TERMS;
+  for (const k in OLD_CATS) if (JSON.stringify(CFG.cats?.[k]) === JSON.stringify(OLD_CATS[k])) CFG.cats[k] = [...DEFAULT_CATS[k]];
   REC.clear(); rs.forEach(r => REC.set(r.id, r));
 }
 const live = (type) => [...REC.values()].filter(r => !r.deletedAt && (!type || r.type === type));
