@@ -5,6 +5,9 @@ const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`;
   $('#side').innerHTML = `<a class="brand" href="#/home"><img data-pet src="${petSrc()}" alt="" width="52" height="52"><span><b>Casevora-Notes</b>外匯交易學習筆記</span></a><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
+  $('#pills').innerHTML = [...NAV, ...NAV2].map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`).join('');
+  $('#pills .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  document.querySelectorAll('img[data-pet]').forEach(i => { i.src = petSrc(); });
   $('#bottom').innerHTML = NAV.map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}"><span aria-hidden="true">${i}</span>${t.slice(0, 2)}</a>`).join('') + '<button data-act="openSide"><span aria-hidden="true">☰</span>更多</button>';
 }
 Object.assign(ACT, { openSide() { document.body.classList.add('side'); }, closeSide() { document.body.classList.remove('side'); } });
