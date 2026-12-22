@@ -1,14 +1,16 @@
 /* 三大模組的欄位定義。要增減欄位，改這個檔案就好，表單、閱讀、搜尋與匯出都會跟著變 */
 'use strict';
-const STATUS = ['待處理', '處理中', '待效果確認', '改善無效／重新改善', '已結案'];
-const STATUS_CLS = { '待處理': 's-todo', '處理中': 's-doing', '待效果確認': 's-check', '改善無效／重新改善': 's-redo', '已結案': 's-done' };
-const TRACK_STAGES = ['現場查核', '當下處理', '矯正措施', '預防措施', '效果確認', '聯繫溝通', '其他'];
+const STATUS = ['計畫中', '持倉中', '已出場'];
+const STATUS_CLS = { '計畫中': 's-todo', '持倉中': 's-doing', '已出場': 's-done' };
+const ST_DONE = STATUS[2];
+const TRACK_STAGES = ['進場', '加碼', '減碼', '移動停損', '部分止盈', '出場', '其他'];
+const RESULTS = ['止盈', '止損', '保本', '手動出場'];
 const DEFAULT_CATS = {
   live: ['行情復盤', '今日規劃', 'SMC 教學', '交易心法', '其他'],
   class: ['SMC 基礎課程', '外匯課程', '直播課程', '其他'],
-  ticket: ['不具合點指摘', '異常矯正與處理', '客訴案件', '內部稽核缺失', '外部稽核缺失', '現場衛生缺失', '設備異常', '文件修訂', '其他']
+  ticket: ['日內', '波段', '短線', '其他']
 };
-const OLD_CATS = { live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'], class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'] };
+const OLD_CATS = { live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'], class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'], ticket: ['不具合點指摘', '異常矯正與處理', '客訴案件', '內部稽核缺失', '外部稽核缺失', '現場衛生缺失', '設備異常', '文件修訂', '其他'] };
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
 const MODULES = {
   live: {
@@ -40,23 +42,29 @@ const MODULES = {
       { id: 'script', title: '逐字稿與 AI 整理', fields: [F('transcript', '課堂逐字稿（選填）', 'transcript')] }]
   },
   ticket: {
-    name: '開單紀錄', icon: '📋', unit: '開單', titleKey: 'item', dateKey: 'date', dateLabel: '開單日期', metaKeys: ['unit', 'owner'],
+    name: '開單紀錄', icon: '📋', unit: '交易單', titleKey: 'item', dateKey: 'date', dateLabel: '進場日期', metaKeys: ['side', 'result'],
     sections: [
-      { id: 'info', title: '開單基本資料', fields: [
-        F('no', '開單編號'), F('status', '目前處理狀態', 'status'), F('item', '異常項目', 'text', { full: 1, ph: '用一句話說明這件事' }), F('date', '開單日期', 'date'),
-        F('cat', '開單類別', 'cat'), F('unit', '開單單位', 'text', { suggest: 1 }), F('owner', '負責人', 'text', { suggest: 1 }),
-        F('occur', '異常發生日期', 'date'), F('place', '異常地點', 'text', { suggest: 1 }), F('due', '改善期限', 'date'),
-        F('desc', '異常內容', 'rich', { main: 1 }), F('files', '相關照片', 'files')] },
-      { id: 'tracks', title: '改善追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
-      { id: 'a', title: 'A. 異常說明', fields: [F('story', '發生經過', 'rich'), F('check', '現場查核結果', 'rich'), F('cause', '可能原因', 'rich'), F('badPics', '異常照片', 'files')] },
-      { id: 'b', title: 'B. 矯正措施', round: 1, fields: [F('instant', '當下處理方式', 'rich'), F('fix', '異常改善措施', 'rich'), F('fixOwner', '改善負責人', 'text', { suggest: 1 }), F('fixDue', '預計完成日期', 'date')] },
-      { id: 'c', title: 'C. 預防措施', round: 1, fields: [F('prevent', '防止再次發生的措施', 'rich'), F('control', '管制方式', 'rich'), F('follow', '後續追蹤規劃', 'rich')] },
-      { id: 'd', title: 'D. 效果確認', round: 1, fields: [F('okDate', '確認日期', 'date'), F('okWay', '確認方式', 'text', { ph: '例：連續三天現場抽查' }), F('effective', '是否有效', 'pick', { opts: ['有效', '無效'] }), F('redo', '是否需要再次改善', 'pick', { opts: ['不需要', '需要'] }), F('okResult', '確認結果', 'rich')] },
-      { id: 'e', title: 'E. 結案紀錄', fields: [F('closeDate', '結案日期', 'date'), F('closer', '結案人員', 'text', { suggest: 1 }), F('final', '最終處理結果', 'rich'), F('closeFiles', '相關照片及附件', 'files')] },
+      { id: 'info', title: '交易基本資料', fields: [
+        F('no', '交易編號'), F('status', '目前狀態', 'status'), F('item', '商品', 'text', { suggest: 1, ph: '例：EURUSD、XAUUSD、BTC' }), F('date', '進場日期', 'date'),
+        F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
+        F('setup', '進場依據', 'area', { full: 1, ph: '例：1H FVG 回補＋15m 結構轉換' }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
+      { id: 'price', title: '價位與倉位', fields: [
+        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lots', '倉位／手數', 'text', { ph: '例：0.5 手' }), F('risk', '這筆風險金額', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc')] },
+      { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
+      { id: 'exit', title: '出場結果', fields: [
+        F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('exitPics', '出場截圖', 'files')] },
+      { id: 'review', title: '交易檢討', fields: [F('good', '做對的地方', 'rich', { main: 1 }), F('bad', '做錯的地方', 'rich'), F('lesson', '下次要改進', 'rich')] },
       { id: 'log', title: '修改歷史', fields: [F('log', '修改歷史', 'log')] }]
   }
 };
 const CH_FIELDS = [F('teach', '老師講解內容', 'rich', { main: 1 }), F('concept', '重要觀念', 'rich'), F('know', '在圖上怎麼辨認', 'rich'), F('law', '進出場與停損規則', 'rich'), F('cases', '圖表範例', 'rich')];
+/* 盈虧比自動計算：計畫用止盈價，實際用出場價 */
+function rrOf(f, k) {
+  const e = num(f.entry), s = num(f.stop), x = num(k === 'realRR' ? f.exit : f.target); if (!(e > 0 && s > 0 && x > 0) || e === s) return null;
+  const short = f.side === '做空' || (f.side !== '做多' && s > e), risk = short ? s - e : e - s; if (risk <= 0) return null;
+  return (short ? e - x : x - e) / risk;
+}
+const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; };
 const fieldsOf = m => MODULES[m].sections.flatMap(s => s.fields);
 const fieldLabel = (m, k) => (fieldsOf(m).find(f => f.k === k) || {}).label || k;
 const isType = t => Object.prototype.hasOwnProperty.call(MODULES, t);
@@ -76,7 +84,7 @@ function nextTicketNo() {
 }
 const titleOf = r => r.f[MODULES[r.type].titleKey] || (r.type === 'ticket' && r.f.no) || '未命名';
 const dueOf = r => r.f.due || r.f.fixDue || '';
-const isOverdue = r => r.type === 'ticket' && r.f.status !== '已結案' && !!dueOf(r) && dueOf(r) < ymd();
+const isOverdue = () => false; // 交易單沒有期限
 
 /* 全文搜尋用的文字；依版本號快取，改過才重算 */
 const TXT = new Map();

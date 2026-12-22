@@ -33,6 +33,7 @@ function fieldHTML(f) {
     case 'chapters': return `<div class="full" id="chapters">${r.chapters.map(chapterHTML).join('')}<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button></div>`;
     case 'tracks': return `<div class="full" id="tracks">${tracksHTML()}</div>`;
     case 'log': return `<div class="full" id="log">${logHTML(r)}</div>`;
+    case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${rrText(r.f, f.k) || '<span class="muted">填好價位就會自動算</span>'}</output></div>`;
     default: {
       const dl = f.suggest ? `<datalist id="dl_${f.k}">${suggestions(m, f.k).map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
       return wrap(`<input type="${f.type}" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${dl ? `list="dl_${f.k}"` : ''} ${f.type === 'date' ? 'max="9999-12-31"' : ''}>${dl}`) + (f.k === 'url' ? `<div class="full" id="yt">${ytHTML(v)}</div>` : '');
@@ -55,13 +56,13 @@ function trackItem(t, edit) {
 }
 const sortTracks = r => [...r.tracks].sort((a, b) => (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) < (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? 1 : (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) > (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? -1 : b.createdAt - a.createdAt);
 function trackForm(d, files) {
-  return `<div class="grid"><label class="fld"><span class="lab">日期</span><input type="date" name="date" data-draft="date" value="${esc(d.date || ymd())}"></label><label class="fld"><span class="lab">處理階段</span><select name="stage" data-draft="stage">${TRACK_STAGES.map(s => `<option ${s === d.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="fld"><span class="lab">記錄人</span><input name="by" data-draft="by" value="${esc(d.by ?? CFG.userName)}"></label>
-  <label class="fld full"><span class="lab">處理內容</span><textarea name="text" data-draft="text" rows="3" placeholder="今天做了什麼？結果如何？">${esc(d.text || '')}</textarea></label>${files || ''}</div>`;
+  return `<div class="grid"><label class="fld"><span class="lab">日期</span><input type="date" name="date" data-draft="date" value="${esc(d.date || ymd())}"></label><label class="fld"><span class="lab">動作</span><select name="stage" data-draft="stage">${TRACK_STAGES.map(s => `<option ${s === d.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="fld"><span class="lab">記錄人</span><input name="by" data-draft="by" value="${esc(d.by ?? CFG.userName)}"></label>
+  <label class="fld full"><span class="lab">內容</span><textarea name="text" data-draft="text" rows="3" placeholder="例：價格回到 FVG，停損移到進場價">${esc(d.text || '')}</textarea></label>${files || ''}</div>`;
 }
 function tracksHTML() {
   const r = V.rec, d = r.draft || (r.draft = {});
   return `<div class="trnew">${trackForm(d, `<div class="full">${groupHTML(d.files || [], { key: 'draft', cols: 4 })}</div>`)}<button type="button" class="btn pri" data-act="trAdd">加入追蹤紀錄</button></div>
-  ${r.tracks.length ? `<ol class="timeline">${sortTracks(r).map(t => trackItem(t, true)).join('')}</ol>` : '<p class="muted">還沒有追蹤紀錄。每次處理後加一筆，案件經過就會依時間排好。</p>'}`;
+  ${r.tracks.length ? `<ol class="timeline">${sortTracks(r).map(t => trackItem(t, true)).join('')}</ol>` : '<p class="muted">還沒有追蹤紀錄。加碼、減碼、移動停損或出場時加一筆，就會依時間排好。</p>'}`;
 }
 /* 效果無效時，把本輪 B、C、D 原樣封存再開新的一輪 */
 const roundFields = () => MODULES.ticket.sections.filter(s => s.round).flatMap(s => s.fields.map(f => ({ ...f, sec: s.title })));
@@ -71,7 +72,7 @@ const roundBox = r => `${r.rounds.map(roundHTML).join('')}<div class="roundbar">
 const showVal = (k, v) => { const f = fieldsOf('ticket').find(x => x.k === k); if (Array.isArray(v)) return v.map(x => x.name || x).join('、'); return f?.type === 'rich' ? textOf(v) + (/<img/.test(v || '') ? '（含圖片）' : '') : f?.type === 'date' ? showDate(v) : v || ''; };
 function logHTML(r) {
   if (!r.log.length) return `<p class="muted">建立於 ${showDT(r.createdAt)}，之後還沒有修改。</p>`;
-  return `<ol class="logs">${[...r.log].reverse().map(l => `<li><time>${showDT(l.at)}</time><ul>${l.changes.map(c => `<li><b>${esc(c.label)}</b><div class="diff"><del>${nl2br(showVal(c.k, c.from)) || '（空白）'}</del><ins>${nl2br(showVal(c.k, c.to)) || '（空白）'}</ins></div>${c.removed?.length ? `<div class="fgroup">${c.removed.map(x => `<button type="button" class="link" data-act="getOld" data-id="${x.id}">📎 下載被移除的 ${esc(x.name)}</button>`).join('　')}</div>` : ''}</li>`).join('')}</ul></li>`).join('')}<li><time>${showDT(r.createdAt)}</time><p>建立這張開單</p></li></ol>`;
+  return `<ol class="logs">${[...r.log].reverse().map(l => `<li><time>${showDT(l.at)}</time><ul>${l.changes.map(c => `<li><b>${esc(c.label)}</b><div class="diff"><del>${nl2br(showVal(c.k, c.from)) || '（空白）'}</del><ins>${nl2br(showVal(c.k, c.to)) || '（空白）'}</ins></div>${c.removed?.length ? `<div class="fgroup">${c.removed.map(x => `<button type="button" class="link" data-act="getOld" data-id="${x.id}">📎 下載被移除的 ${esc(x.name)}</button>`).join('　')}</div>` : ''}</li>`).join('')}</ul></li>`).join('')}<li><time>${showDT(r.createdAt)}</time><p>建立這張交易單</p></li></ol>`;
 }
 function diffTicket(a, b) {
   const out = [];
@@ -144,6 +145,7 @@ function drawRecord() {
   <div class="recgrid"><div class="sheet">${ed ? m.sections.map(s => `<section class="sec" id="sec_${s.id}"><h2>${esc(s.title)}</h2>${s.id === 'points' ? '<div class="btns secbtn"><button type="button" class="btn" data-act="market">📈 套用行情範本</button></div>' : ''}<div class="grid">${s.fields.map(fieldHTML).join('')}</div>${s.id === 'd' ? `<div id="rounds">${roundBox(r)}</div>` : ''}</section>`).join('') : docHTML(r)}</div><aside id="info" aria-label="目錄與相關資訊"></aside></div></div>`;
   mountRich($('#main')); hydrate($('#main')); drawAside(); window.scrollTo(0, 0);
 }
+const drawCalc = () => $$('[data-calc]').forEach(o => { o.innerHTML = rrText(V.rec.f, o.dataset.calc) || '<span class="muted">填好價位就會自動算</span>'; });
 function redraw(id, html) { const e = $('#' + id); if (e) { e.innerHTML = html; mountRich(e); hydrate(e); } }
 function drawAside() {
   const el = $('#info'); if (!el || !V) return; const r = V.rec;
@@ -170,9 +172,9 @@ function drawGroup(key) {
 function setStatus(to) {
   const r = V.rec, from = r.f.status; if (from === to) return;
   r.f.status = to; r.tracks.push({ id: uid('t'), kind: 'status', from, to, createdAt: Date.now() });
-  if (to === '已結案') {
-    if (!r.f.closeDate) { r.f.closeDate = ymd(); const i = $('[data-path="f.closeDate"]'); if (i) i.value = r.f.closeDate; }
-    if (!r.f.effective) toast('已改為結案。提醒：D. 效果確認還沒有填。');
+  if (to === ST_DONE) {
+    if (!r.f.exitDate) { r.f.exitDate = ymd(); const i = $('[data-path="f.exitDate"]'); if (i) i.value = r.f.exitDate; }
+    if (!r.f.result) toast('已改為出場。提醒：出場結果還沒有填。');
   }
   const s = $('[data-path="f.status"]'); if (s) { s.value = to; s.className = STATUS_CLS[to]; }
   redraw('tracks', tracksHTML());
@@ -182,7 +184,7 @@ function setStatus(to) {
 document.addEventListener('input', e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
-  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); return dirty(); }
+  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); drawCalc(); return dirty(); }
   if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
   if (d.chtitle) { V.rec.chapters.find(c => c.id === d.chtitle).title = t.value; return dirty(); }
   if (d.draft) { V.rec.draft[d.draft] = t.value; return dirty(); }
@@ -197,7 +199,7 @@ document.addEventListener('change', async e => {
   }
   if (d.path === 'f.status') { setStatus(t.value); return dirty(); }
   if (d.path === 'f.no') { const same = live('ticket').find(x => x.id !== V.rec.id && x.f.no === t.value.trim()); if (same) toast(`編號 ${t.value} 已經用在「${titleOf(same)}」`, 'bad'); }
-  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; redraw('rounds', roundBox(V.rec)); return dirty(); }
+  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
   if (d.cols) { V.rec.cols[d.cols.split('.')[1]] = +t.value; drawGroup(d.cols); return dirty(); }
   if (d.todo === 'done') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).done = t.checked; redraw('todos', todosHTML()); return dirty(); }
 });
@@ -236,7 +238,7 @@ const ACT = {
   trAdd() {
     const r = V.rec, d = r.draft, text = (d.text || '').trim(); if (!text && !d.files?.length) { toast('請先寫下處理內容，或附上照片', 'bad'); return $('[data-draft="text"]').focus(); }
     r.tracks.push({ id: uid('t'), kind: 'note', date: d.date || ymd(), stage: d.stage || TRACK_STAGES[0], by: d.by ?? CFG.userName, text, files: d.files || [], versions: [], createdAt: Date.now() });
-    r.draft = { by: d.by }; if (r.f.status === STATUS[0]) { setStatus(STATUS[1]); toast('已加入追蹤紀錄，狀態改為「處理中」'); } else toast('已加入追蹤紀錄');
+    r.draft = { by: d.by }; if (r.f.status === STATUS[0]) { setStatus(STATUS[1]); toast(`已加入追蹤紀錄，狀態改為「${STATUS[1]}」`); } else toast('已加入追蹤紀錄');
     redraw('tracks', tracksHTML()); dirty();
   },
   async trEdit(b) {
