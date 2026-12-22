@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-src https://www.youtube-nocookie.com; connect-src 'self' https: http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Casevora-Notes｜學習與工作筆記</title>
+<meta name="description" content="整理直播重點、上課重點與開單紀錄的個人筆記系統。資料只存在你的瀏覽器。">
+<meta name="theme-color" content="#20303c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="功能選單"></aside>
+  <div id="scrim" data-act="closeSide"></div>
+  <div id="col">
+    <header id="top">
+      <button class="ibtn only-m" data-act="openSide" aria-label="開啟選單">☰</button>
+      <form id="searchForm" role="search"><input id="q" type="search" placeholder="搜尋標題、內文、分類、標籤" aria-label="全文搜尋" autocomplete="off"><button class="btn">搜尋</button></form>
+      <time id="todayLabel"></time>
+      <a class="ibtn" href="#/settings" aria-label="設定" title="設定">⚙️</a>
+    </header>
+    <main id="main" tabindex="-1"><p class="muted">載入資料中…</p></main>
+  </div>
+  <nav id="bottom" aria-label="快速選單"></nav>
+</div>
+<div id="printRoot"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript>這個網站需要開啟 JavaScript 才能使用。</noscript>
+<script src="js/util.js"></script>
+<script src="js/schema.js"></script>
+<script src="js/db.js"></script>
+<script src="js/files.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/export.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/record.js"></script>
+<script src="js/trade.js"></script>
+<script src="js/market.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

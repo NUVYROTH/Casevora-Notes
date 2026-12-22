@@ -1,0 +1,41 @@
+/* 啟動、選單與頁面切換 */
+'use strict';
+const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
+const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
+function drawNav(cur) {
+  const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`;
+  $('#side').innerHTML = `<a class="brand" href="#/home"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>Casevora-Notes</b>學習與工作筆記</span></a><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
+  $('#bottom').innerHTML = NAV.map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}"><span aria-hidden="true">${i}</span>${t.slice(0, 2)}</a>`).join('') + '<button data-act="openSide"><span aria-hidden="true">☰</span>更多</button>';
+}
+Object.assign(ACT, { openSide() { document.body.classList.add('side'); }, closeSide() { document.body.classList.remove('side'); } });
+let turn = 0, shown = '';
+async function route() {
+  const my = ++turn; await flush();
+  if (my !== turn) return;
+  if (V?.dirty && !await confirmDlg('這筆紀錄還沒有存到', '現在離開會失去最近的修改。', '仍要離開')) { history.replaceState(null, '', shown); return; }
+  V = null; selectFig(null); freeURLs(); document.body.classList.remove('side');
+  const [p, id] = (location.hash.slice(2) || 'home').split('?')[0].split('/'), prm = new URLSearchParams(location.hash.split('?')[1] || '');
+  shown = location.hash || '#/home'; drawNav(p); const M = $('#main');
+  if (isType(p) && id) openRecord(p, id);
+  else { const h = isType(p) ? PAGES.list(p, prm) : await (Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? PAGES[p] : PAGES.home)(p, prm); if (my !== turn) return; M.innerHTML = h; window.scrollTo(0, 0); }
+  if (p !== 'search') $('#q').value = ''; else $('#q').value = prm.get('q') || '';
+  const n = [...NAV, ...NAV2].find(x => x[0] === p); document.title = (n ? n[2] + '｜' : '') + 'Casevora-Notes';
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act] && !b.disabled) { if (b.tagName === 'A' && !b.hasAttribute('href')) e.preventDefault(); ACT[b.dataset.act](b); return; } const im = e.target.closest('.reader figure[data-fid]'); if (im && e.target.tagName === 'IMG') zoomIn(im); });
+$('#searchForm').addEventListener('submit', e => { e.preventDefault(); const q = $('#q').value.trim(); if (q) location.hash = '#/search?q=' + encodeURIComponent(q); });
+addEventListener('hashchange', route);
+addEventListener('pagehide', () => { keepDraft(); flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keepDraft(); flush(); } else setToday(); });
+addEventListener('beforeunload', e => { keepDraft(); if (V?.failed || V?.conflict) e.preventDefault(); });
+const setToday = () => { const d = new Date(), t = $('#todayLabel'); t.textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${'日一二三四五六'[d.getDay()]}`; t.dateTime = ymd(d); };
+if ('onmessage' in chan) chan.onmessage = async ({ data }) => {
+  await loadAll(); TXT.clear();
+  if (!V) return route();
+  const cur = REC.get(V.rec.id); if (!V.isNew && !V.dirty && (data.all || data.id === V.rec.id) && (!cur || cur.rev !== V.rec.rev)) { toast('另一個分頁更新了這筆紀錄'); openRecord(V.rec.type, V.rec.id, V.mode); }
+};
+(async () => {
+  try { await loadAll(); await recoverDraft(); }
+  catch (e) { $('#main').innerHTML = `<h1>無法開啟筆記資料庫</h1><p>${esc(e.message || e)}</p><p>請確認沒有使用無痕視窗、瀏覽器允許儲存網站資料，再重新整理。</p>`; return; }
+  applyLook(); setToday(); await route(); cleanFiles().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

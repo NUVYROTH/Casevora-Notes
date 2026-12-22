@@ -1,0 +1,68 @@
+/* IndexedDB：records（筆記文字）、files（圖片與附件原檔）、meta（設定） */
+'use strict';
+const DB_NAME = 'casevora-notes'; // 與同網域的其他 Casevora 網站分開，互不影響
+const REC = new Map();            // 所有筆記（不含圖片原檔）的記憶體副本
+const CFG = { ticketPrefix: 'CN', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'BTC、ETH、黃金', terms: '1m、5m、15m、1H、4H、天圖、月線、FVG 失衡區、OB 訂單塊、BPR、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→', aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
+const DEVICE_ONLY = ['aiToken', 'lastBackup', 'lastChange']; // 不寫進備份檔
+let dbp;
+function openDB() {
+  return dbp || (dbp = new Promise((ok, no) => {
+    const q = indexedDB.open(DB_NAME, 1);
+    q.onupgradeneeded = () => { const d = q.result; d.createObjectStore('records', { keyPath: 'id' }); d.createObjectStore('files', { keyPath: 'id' }); d.createObjectStore('meta', { keyPath: 'key' }); };
+    q.onsuccess = () => { q.result.onversionchange = () => q.result.close(); ok(q.result); };
+    q.onerror = () => no(q.error); q.onblocked = () => no(new Error('資料庫被其他分頁占用'));
+  }));
+}
+/* 整筆交易成功才算完成；中途出錯會全部退回 */
+async function tx(stores, mode, fn) {
+  const d = await openDB();
+  return new Promise((ok, no) => {
+    const t = d.transaction(stores, mode); let out;
+    t.oncomplete = () => ok(out && 'result' in out ? out.result : out && out.value);
+    t.onerror = () => no(t.failure || t.error); t.onabort = () => no(t.failure || t.error || new Error('寫入中斷'));
+    out = fn(t);
+  });
+}
+const dbAll = s => tx([s], 'readonly', t => t.objectStore(s).getAll());
+const dbGet = (s, k) => tx([s], 'readonly', t => t.objectStore(s).get(k));
+const dbPut = (s, v) => tx([s], 'readwrite', t => t.objectStore(s).put(v));
+const dbDel = (s, k) => tx([s], 'readwrite', t => { for (const x of [].concat(k)) t.objectStore(s).delete(x); });
+
+const chan = 'BroadcastChannel' in window ? new BroadcastChannel('casevora-notes') : { postMessage() {} };
+
+/* 儲存筆記。若另一個分頁已存過較新的版本，丟出 conflict，不直接蓋掉 */
+async function saveRecord(rec, force = false) {
+  const next = { ...clone(rec), rev: rec.rev + 1 };
+  await tx(['records'], 'readwrite', t => {
+    const s = t.objectStore('records'), g = s.get(rec.id);
+    g.onsuccess = () => {
+      const cur = g.result;
+      if (cur && cur.rev !== rec.rev) {
+        if (!force) { t.failure = Object.assign(new Error('conflict'), { conflict: true }); t.abort(); return; }
+        next.rev = cur.rev + 1;
+      }
+      s.put(next);
+    };
+  });
+  REC.set(next.id, next); touchChange(); chan.postMessage({ id: next.id });
+  return next.rev;
+}
+function touchChange() { CFG.lastChange = Date.now(); saveCfg(); }
+const saveCfg = () => dbPut('meta', { key: 'cfg', v: clone(CFG) }).catch(e => toast('設定沒有存到：' + e.message, 'bad'));
+async function loadAll() {
+  const [rs, m] = await Promise.all([dbAll('records'), dbGet('meta', 'cfg')]);
+  if (m) Object.assign(CFG, m.v);
+  REC.clear(); rs.forEach(r => REC.set(r.id, r));
+}
+const live = (type) => [...REC.values()].filter(r => !r.deletedAt && (!type || r.type === type));
+const fidsIn = o => new Set(JSON.stringify(o).match(/f_[a-z0-9]{6,40}/g) || []);
+async function purge(ids) {
+  await dbDel('records', ids); ids.forEach(i => REC.delete(i)); touchChange(); chan.postMessage({ all: 1 });
+}
+/* 清掉一天以前、已經沒有任何筆記使用的圖片 */
+async function cleanFiles() {
+  const used = fidsIn([...REC.values()]), keys = await tx(['files'], 'readonly', t => t.objectStore('files').getAllKeys());
+  const dead = [];
+  for (const k of keys) if (!used.has(k)) { const f = await dbGet('files', k); if (f && Date.now() - f.createdAt > 864e5) dead.push(k); }
+  if (dead.length) await dbDel('files', dead);
+}

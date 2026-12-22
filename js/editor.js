@@ -1,0 +1,189 @@
+/* 筆記編輯器：一條共用工具列，操作目前游標所在的編輯區 */
+'use strict';
+let CUR = null, RNG = null, FIG = null;
+const INK = [['#c0392b', '紅'], ['#1f7a6d', '綠'], ['#1d5fa8', '藍'], ['#c25a00', '橘']];
+const MARK = [['#fff200', '黃'], ['#7df3f7', '水藍'], ['#ffd9d4', '粉']];
+const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格式">
+  <button data-ed="block" data-v="h2">標題</button><button data-ed="block" data-v="h3">副標題</button><button data-ed="block" data-v="p">內文</button><i></i>
+  <button data-ed="bold" aria-label="粗體"><b>粗</b></button>
+  ${INK.map(c => `<button data-ed="color" data-v="${c[0]}" aria-label="${c[1]}色文字" title="${c[1]}色文字"><span style="color:${c[0]}">A</span></button>`).join('')}
+  ${MARK.map(c => `<button data-ed="mark" data-v="${c[0]}" aria-label="${c[1]}色標記" title="${c[1]}色標記"><span class="mk" style="background:${c[0]}">A</span></button>`).join('')}
+  <button data-ed="clear">清除格式</button><i></i>
+  <button data-ed="ul">• 清單</button><button data-ed="ol">1. 編號</button><i></i>
+  <button data-ed="image">🖼️ 圖片</button><button data-ed="link">🔗 連結</button><button data-ed="table">▦ 表格</button><button data-ed="note">💬 補充說明</button><i></i>
+  <button data-ed="undo">復原</button><button data-ed="redo">重做</button>
+  ${V?.rec.type === 'live' ? '<button type="button" data-act="terms">🏷️ 術語</button>' : ''}
+  <span id="tblTools" hidden><i></i><button data-ed="row+">加一列</button><button data-ed="col+">加一欄</button><button data-ed="row-">刪這列</button><button data-ed="col-">刪這欄</button><button data-ed="tbl-">刪表格</button></span></div>`;
+const figHTML = x => `<figure data-fid="${x.id}" data-w="100" data-align="center"><img data-fid="${x.id}"><figcaption></figcaption></figure>`;
+
+function mountRich(root) { $$('.rich', root).forEach(el => { prepFigs(el); hydrate(el); }); }
+function prepFigs(ed) {
+  $$('figure', ed).forEach(f => {
+    f.contentEditable = 'false'; f.draggable = true;
+    let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
+    c.contentEditable = 'true'; c.dataset.ph = '圖片說明';
+  });
+  if (!ed.lastElementChild || ed.lastElementChild.matches('figure,table,aside')) ed.insertAdjacentHTML('beforeend', '<p><br></p>');
+}
+const readRich = ed => { const h = sanitize(ed.innerHTML.replace(/ src="blob:[^"]*"/g, '')); return isBlankHTML(h) ? '' : h.replace(/<p><\/p>/g, '').replace(/(<p><br><\/p>)+$/, ''); };
+const edChanged = ed => ed && ed.dispatchEvent(new Event('input', { bubbles: true }));
+
+document.addEventListener('selectionchange', () => {
+  const s = getSelection(); if (!s.rangeCount) return;
+  const n = s.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement), ed = el && el.closest('.rich');
+  if (!ed) return;
+  CUR = ed; RNG = s.getRangeAt(0).cloneRange();
+  const t = $('#tblTools'); if (t) t.hidden = !el.closest('td,th');
+});
+function restore() {
+  if (!CUR || !CUR.isConnected) { CUR = $('.rich.main') || $('.rich'); RNG = null; }
+  if (!CUR) return false;
+  const now = getSelection(); if (document.activeElement === CUR && now.rangeCount && CUR.contains(now.anchorNode)) return true; // 游標還在，不要動它
+  CUR.focus({ preventScroll: true });
+  if (RNG && CUR.contains(RNG.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(RNG); }
+  else { const r = document.createRange(); r.selectNodeContents(CUR); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  return true;
+}
+const caretEl = () => { const n = getSelection().anchorNode; return n && (n.nodeType === 1 ? n : n.parentElement); };
+/* 將區塊插在游標所在段落的後面 */
+function insertBlock(html, ed = CUR, ref) {
+  let top = ref;
+  if (!top) { let n = getSelection().anchorNode; if (n && ed.contains(n) && n !== ed) { while (n.parentNode !== ed) n = n.parentNode; top = n; } }
+  // 游標在清單中間時，把清單從這一項拆開，圖片才能放在兩項之間，編號會接續
+  const li = !ref && top?.nodeType === 1 && /^(OL|UL)$/.test(top.tagName) && caretEl()?.closest('li');
+  if (li && li.parentElement === top && li.nextElementSibling) {
+    const rest = document.createElement(top.tagName); if (top.tagName === 'OL') rest.start = top.start + [...top.children].indexOf(li) + 1;
+    while (li.nextElementSibling) rest.append(li.nextElementSibling); top.after(rest);
+  }
+  const box = document.createElement('div'); box.innerHTML = html; const nodes = [...box.childNodes];
+  if (top) { top.after(...nodes); if (top.nodeType === 1 && top.tagName === 'P' && !top.textContent && !$('img', top)) top.remove(); } else ed.append(...nodes);
+  const last = nodes[nodes.length - 1];
+  if (!last.nextElementSibling) last.after(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
+  prepFigs(ed); hydrate(ed); edChanged(ed); return nodes;
+}
+const caretIn = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+
+async function insertImages(files, ed = CUR, ref) {
+  const done = await storeFiles(files, true); if (!done.length) return;
+  if (!ed || !ed.isConnected) return;
+  insertBlock(done.map(figHTML).join(''), ed, ref); toast(`已插入 ${done.length} 張圖片`);
+}
+/* 瀏覽器會把清單包在段落裡，這裡拆開並把游標放回原位 */
+function listCmd(cmd) {
+  const s = getSelection(), one = s.isCollapsed, blk = () => caretEl()?.closest('li,p,h2,h3,td,th') || CUR;
+  const r = document.createRange(); r.selectNodeContents(blk()); if (one) r.setEnd(s.anchorNode, s.anchorOffset);
+  let left = r.toString().length;
+  document.execCommand(cmd);
+  const n = s.anchorNode, o = s.anchorOffset, b = one && blk();
+  $$('p>ul,p>ol', CUR).forEach(l => l.parentElement.replaceWith(...l.parentElement.childNodes));
+  // 圖片後面再開編號清單時，接續前一段的編號
+  const ol = caretEl()?.closest('ol'); let pv = ol?.previousElementSibling; while (pv?.tagName === 'FIGURE') pv = pv.previousElementSibling;
+  if (cmd === 'insertOrderedList' && pv?.tagName === 'OL' && ol.previousElementSibling !== pv && ol.children.length === 1) ol.start = pv.start + pv.children.length;
+  if (!one) return;
+  if (left && b.isConnected) { // 依字數找回原來的游標位置
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t;
+    while ((t = w.nextNode())) { if (left <= t.length) return s.collapse(t, left); left -= t.length; }
+  }
+  if (n && n.isConnected) s.collapse(n, o);
+}
+const ED = {
+  block: v => document.execCommand('formatBlock', false, v), bold: () => document.execCommand('bold'),
+  color: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, v); },
+  mark: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, v); },
+  clear: () => {
+    document.execCommand('removeFormat');
+    const box = caretEl()?.closest('p,h2,h3,li,td,th');
+    if (getSelection().isCollapsed && box && !box.textContent && !$('img', box)) { box.innerHTML = '<br>'; caretIn(box); }
+    else if (getSelection().isCollapsed) { // 沒有選字時，讓接下來輸入的字回到一般樣式
+      if (document.queryCommandState('bold')) document.execCommand('bold');
+      document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, '#20303c'); document.execCommand('hiliteColor', false, '#ffffff');
+    }
+  }, 
+  ul: () => listCmd('insertUnorderedList'), ol: () => listCmd('insertOrderedList'),
+  undo: () => document.execCommand('undo'), redo: () => document.execCommand('redo'),
+  async image() { const ed = CUR, fs = await pickImages(true); if (fs.length) { CUR = ed; restore(); await insertImages(fs, ed); } },
+  async link() {
+    const ed = CUR, r = RNG, sel = r ? r.toString() : '', { v, data } = await dialog({ title: '插入連結', body: `<label>網址<input name="u" type="url" placeholder="https://" autofocus></label><label>顯示文字<input name="t" value="${esc(sel)}"></label>`, buttons: [['ok', '插入連結', 'pri']] });
+    if (v !== 'ok' || !data.u.trim()) return;
+    let u = data.u.trim(); if (!/^(https?:|mailto:)/i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
+    CUR = ed; RNG = r; restore(); document.execCommand('insertHTML', false, sanitize(`<a href="${esc(u)}">${esc(data.t || u)}</a>`) + '&nbsp;'); edChanged(ed);
+  },
+  async table() {
+    const ed = CUR, r = RNG, { v, data } = await dialog({ title: '插入表格', body: `<div class="two"><label>列數<input name="r" type="number" min="1" max="30" value="3"></label><label>欄數<input name="c" type="number" min="1" max="10" value="3"></label></div><p class="muted">第一列會當作標題列。</p>`, buttons: [['ok', '插入表格', 'pri']] });
+    if (v !== 'ok') return; CUR = ed; RNG = r; restore();
+    const R = Math.min(30, Math.max(1, +data.r || 3)), C = Math.min(10, Math.max(1, +data.c || 3));
+    const n = insertBlock('<table><tbody>' + Array.from({ length: R }, (_, i) => '<tr>' + `<${i ? 'td' : 'th'}><br></${i ? 'td' : 'th'}>`.repeat(C) + '</tr>').join('') + '</tbody></table>');
+    caretIn($('th', n[0]));
+  },
+  note() { const n = insertBlock('<aside class="note"><p><br></p></aside>'); caretIn($('p', n[0])); }
+};
+function tableOp(op) {
+  const c = caretEl()?.closest('td,th'); if (!c) return;
+  const tr = c.parentElement, tb = c.closest('table'), i = c.cellIndex, ed = tb.closest('.rich');
+  if (op === 'row+') { const n = document.createElement('tr'); n.innerHTML = '<td><br></td>'.repeat(tr.cells.length); tr.after(n); }
+  if (op === 'col+') for (const r of tb.rows) { const n = document.createElement((r.cells[i] || r.cells[0]).tagName); n.innerHTML = '<br>'; (r.cells[i] || r.lastElementChild).after(n); }
+  if (op === 'row-') tr.remove();
+  if (op === 'col-') for (const r of [...tb.rows]) r.cells[i]?.remove();
+  if (op === 'tbl-' || !tb.rows.length || !tb.rows[0].cells.length) tb.remove();
+  prepFigs(ed); edChanged(ed);
+}
+document.addEventListener('mousedown', e => { if (e.target.closest('#tools button,#terms button,#figbar button')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ed]');
+  if (b) { if (!restore()) return; const k = b.dataset.ed; if (/[+-]$/.test(k)) tableOp(k); else { ED[k](b.dataset.v); edChanged(CUR); } return; }
+  const f = e.target.closest('.rich figure');
+  if (f && !e.target.closest('figcaption')) selectFig(f); else if (!e.target.closest('#figbar,dialog')) selectFig(null);
+});
+document.addEventListener('dblclick', e => { const f = e.target.closest('.rich figure'); if (f && e.target.tagName === 'IMG') zoomIn(f); });
+const zoomIn = f => { const all = $$('figure', f.closest('.rich,.reader')).filter(x => x.dataset.fid).map(x => ({ id: x.dataset.fid, caption: $('figcaption', x)?.textContent || '', el: x })); lightbox(all, Math.max(0, all.findIndex(x => x.el === f))); };
+
+/* 圖片工具列：大小、位置、搬移、替換、刪除 */
+function selectFig(f) {
+  if (FIG) FIG.classList.remove('sel'); $('#figbar')?.remove(); FIG = f; if (!f) return;
+  f.classList.add('sel');
+  const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
+  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
+  f.closest('.richwrap').append(b);
+  const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
+  b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-fg]'); if (!b || !FIG) return;
+  const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg;
+  if (k === 'w' || k === 'align') f.dataset[k] = b.dataset.v;
+  if (k === 'up' && f.previousElementSibling) f.previousElementSibling.before(f);
+  if (k === 'down' && f.nextElementSibling) f.nextElementSibling.after(f);
+  if (k === 'zoom') return zoomIn(f);
+  if (k === 'swap') { const [x] = await storeFiles((await pickImages(false)).slice(0, 1), true); if (!x) return; f.dataset.fid = x.id; const im = $('img', f); im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f); }
+  if (k === 'del') { selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }
+  prepFigs(ed); edChanged(ed); selectFig(f);
+});
+
+/* 貼上與拖放 */
+document.addEventListener('paste', async e => {
+  const ed = e.target.closest?.('.rich'); if (!ed) return;
+  const d = e.clipboardData, html = d.getData('text/html'), imgs = [...d.files].filter(isImg), txt = d.getData('text/plain');
+  e.preventDefault(); CUR = ed;
+  if (e.target.closest('figcaption')) return document.execCommand('insertText', false, txt.replace(/\s+/g, ' '));
+  if (imgs.length && !txt.trim()) return insertImages(imgs, ed);
+  if (html) {
+    const info = {}, h = sanitize(html, info); document.execCommand('insertHTML', false, h); prepFigs(ed); hydrate(ed);
+    if (info.droppedImg) toast('網頁裡的圖片沒有一起貼上，請另存後用「圖片」上傳。', 'bad');
+  } else document.execCommand('insertText', false, txt);
+  edChanged(ed);
+});
+let DRAG = null;
+document.addEventListener('dragstart', e => { DRAG = e.target.closest?.('.rich figure') || null; });
+document.addEventListener('dragend', () => { DRAG = null; });
+document.addEventListener('dragover', e => { if (DRAG || [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', async e => {
+  const ed = e.target.closest?.('.rich'), fs = [...(e.dataTransfer?.files || [])];
+  if (!DRAG && !fs.length) return;
+  e.preventDefault();
+  if (ed) {
+    let ref = null; for (const c of ed.children) { if (c === DRAG) continue; const r = c.getBoundingClientRect(); if (r.top + r.height / 2 < e.clientY) ref = c; }
+    if (DRAG) { const from = DRAG.closest('.rich'); selectFig(null); ref ? ref.after(DRAG) : ed.prepend(DRAG); prepFigs(ed); edChanged(ed); if (from !== ed) edChanged(from); }
+    else insertImages(fs, ed, ref);
+  } else if (fs.length) { const g = e.target.closest?.('.fgroup'); if (g && $('.gadd', g)) addToGroup(g.dataset.group, fs); }
+  DRAG = null;
+});

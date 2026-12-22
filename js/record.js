@@ -1,0 +1,279 @@
+/* 單筆紀錄：編輯、閱讀、自動保存、開單追蹤與修改歷史 */
+'use strict';
+let V = null; // 目前開啟的紀錄 {rec, base, dirty, richDirty, ...}
+const DRAFT = 'casevoraNotes_draft', SESSION_MS = 10 * 60000;
+
+/* ---- 路徑：'f.points' 或 'ch.<章節id>.teach' ---- */
+function slot(path) { const p = path.split('.'); if (p[0] === 'ch') { const c = V.rec.chapters.find(c => c.id === p[1]); return [c.f, p[2]]; } return [V.rec.f, p[1]]; }
+function groupRef(key) { // 'files.slides' 或 'draft'
+  if (key === 'draft') return [V.rec.draft, 'files']; if (key.startsWith('tp.')) return [V.rec.trades.find(t => t.id === key.slice(3)), 'files']; return [V.rec.files, key.split('.')[1]];
+}
+const groupItems = key => { const [o, k] = groupRef(key); return o[k] || (o[k] = []); };
+
+/* ---- 欄位畫面 ---- */
+function richHTML(path, f, val) {
+  const open = f.main || !isBlankHTML(val);
+  const box = `<div class="richwrap"><div class="rich ${f.main ? 'main' : ''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(f.label)}" data-path="${path}" data-ph="${esc(f.ph || '')}">${sanitize(val)}</div></div>`;
+  return open ? `<div class="fld full">${MODULES[V.rec.type].sections.some(s => s.title === f.label) ? '' : `<span class="lab">${esc(f.label)}</span>`}${box}</div>` : `<div class="fld full"><button type="button" class="opener" data-act="openRich" data-path="${path}" data-label="${esc(f.label)}">＋ ${esc(f.label)}</button></div>`;
+}
+const suggestions = (m, k) => [...new Set(live(m).map(r => r.f[k]).filter(Boolean))].slice(0, 60);
+function fieldHTML(f) {
+  const r = V.rec, m = r.type, v = r.f[f.k] || '', nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
+  switch (f.type) {
+    case 'rich': return richHTML('f.' + f.k, f, v);
+    case 'area': return wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
+    case 'cat': return wrap(`<select ${nm} data-cat>${['', ...new Set([...CFG.cats[m], ...(v ? [v] : [])])].map(c => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(c || '尚未分類')}</option>`).join('')}<option value="__new">＋ 新增分類…</option></select>`);
+    case 'status': return wrap(`<select ${nm} class="${STATUS_CLS[v] || ''}">${STATUS.map(s => `<option ${s === v ? 'selected' : ''}>${s}</option>`).join('')}</select>`);
+    case 'pick': return `<div class="fld"><span class="lab">${esc(f.label)}</span><div class="seg">${f.opts.map(o => `<label><input type="radio" name="p_${f.k}" ${nm} value="${o}" ${o === v ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
+    case 'files': return `<div class="fld full"><span class="lab">${esc(f.label)}</span>${groupHTML(r.files[f.k] || [], { key: 'files.' + f.k, cols: r.cols[f.k] || 3 })}</div>`;
+    case 'todos': return `<div class="fld full" id="todos">${todosHTML()}</div>`;
+    case 'trades': return `<div class="full" id="trades">${tradesHTML()}</div>`;
+    case 'transcript': return `<div class="fld full"><p class="muted">網站無法自動取得 YouTube 逐字稿。請在 YouTube 影片說明欄按「顯示逐字稿」，複製後貼在這裡，或匯入文字檔。</p><label><span class="lab">${esc(f.label)}</span><textarea ${nm} rows="8" placeholder="貼上逐字稿">${esc(v)}</textarea></label>
+      <div class="btns"><button type="button" class="btn" data-act="importText">匯入 TXT／SRT／VTT</button><button type="button" class="btn" data-act="cleanText">清除時間碼</button><button type="button" class="btn pri" data-act="ai">✨ AI 整理</button></div></div>`;
+    case 'chapters': return `<div class="full" id="chapters">${r.chapters.map(chapterHTML).join('')}<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button></div>`;
+    case 'tracks': return `<div class="full" id="tracks">${tracksHTML()}</div>`;
+    case 'log': return `<div class="full" id="log">${logHTML(r)}</div>`;
+    default: {
+      const dl = f.suggest ? `<datalist id="dl_${f.k}">${suggestions(m, f.k).map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
+      return wrap(`<input type="${f.type}" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${dl ? `list="dl_${f.k}"` : ''} ${f.type === 'date' ? 'max="9999-12-31"' : ''}>${dl}`) + (f.k === 'url' ? `<div class="full" id="yt">${ytHTML(v)}</div>` : '');
+    }
+  }
+}
+const ytId = u => (String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:live\/|shorts\/|embed\/|watch\?(?:.*&)?v=))([\w-]{11})/) || [])[1];
+const webURL = u => /^https?:\/\//i.test(u || '') ? u : '';
+function ytHTML(u) { const id = ytId(u), w = webURL(u); return `${w ? `<a class="btn" href="${esc(w)}" target="_blank" rel="noopener noreferrer">開啟直播網頁</a>` : ''}${id ? ` <button type="button" class="btn" data-act="ytPlay" data-id="${id}">在這裡播放</button>` : u ? '<span class="muted">這個網址不是 YouTube 影片連結，請確認。</span>' : ''}`; }
+const todosHTML = () => `${V.rec.todos.map(t => `<div class="todo" data-id="${t.id}"><input type="checkbox" data-todo="done" ${t.done ? 'checked' : ''} aria-label="完成"><input data-todo="t" value="${esc(t.t)}" class="${t.done ? 'done' : ''}" aria-label="待執行事項"><button type="button" class="link" data-act="todoDel">刪除</button></div>`).join('')}<div class="todo"><input id="todoNew" placeholder="要做什麼？按 Enter 新增" aria-label="新增待執行事項"><button type="button" class="btn" data-act="todoAdd">新增</button></div>`;
+const chapterHTML = (c, i) => `<section class="chap" data-ch="${c.id}" id="ch_${c.id}"><div class="chap-h"><span>第 ${i + 1} 章</span><input data-chtitle="${c.id}" value="${esc(c.title)}" placeholder="課程主題" aria-label="課程主題"><button type="button" class="link" data-act="chUp" ${i ? '' : 'disabled'}>上移</button><button type="button" class="link" data-act="chDel">刪除</button></div><div class="grid">${CH_FIELDS.map(f => richHTML(`ch.${c.id}.${f.k}`, f, c.f[f.k] || '')).join('')}</div></section>`;
+
+/* ---- 開單追蹤：只能新增；修改會留下舊版，作廢也保留原文 ---- */
+function trackItem(t, edit) {
+  if (t.kind === 'status') return `<li class="tl st"><time>${showDT(t.createdAt)}</time><p>狀態由「${esc(t.from)}」改為「${esc(t.to)}」</p></li>`;
+  return `<li class="tl ${t.void ? 'void' : ''}" data-id="${t.id}"><time>${showDate(t.date)}</time><p class="tl-h"><b>${esc(t.stage)}</b>${t.by ? `　${esc(t.by)}` : ''}${t.void ? `　<em>已作廢：${esc(t.void.reason || '未填原因')}（${showDT(t.void.at)}）</em>` : ''}</p><p class="tl-t">${nl2br(t.text)}</p>
+  ${t.files?.length ? groupHTML(t.files, { key: 'tr.' + t.id, cols: 4, edit: false }) : ''}
+  ${t.versions?.length ? `<details><summary>修改前的內容（${t.versions.length} 版）</summary>${t.versions.map(v => `<div class="old"><span class="muted">${showDT(v.savedAt)} 以前：${showDate(v.date)}　${esc(v.stage)}　${esc(v.by)}</span><br>${nl2br(v.text)}</div>`).join('')}</details>` : ''}
+  ${edit && !t.void ? `<div class="tl-b"><button type="button" class="link" data-act="trEdit">修改</button><button type="button" class="link" data-act="trVoid">作廢</button></div>` : ''}</li>`;
+}
+const sortTracks = r => [...r.tracks].sort((a, b) => (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) < (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? 1 : (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) > (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? -1 : b.createdAt - a.createdAt);
+function trackForm(d, files) {
+  return `<div class="grid"><label class="fld"><span class="lab">日期</span><input type="date" name="date" data-draft="date" value="${esc(d.date || ymd())}"></label><label class="fld"><span class="lab">處理階段</span><select name="stage" data-draft="stage">${TRACK_STAGES.map(s => `<option ${s === d.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="fld"><span class="lab">記錄人</span><input name="by" data-draft="by" value="${esc(d.by ?? CFG.userName)}"></label>
+  <label class="fld full"><span class="lab">處理內容</span><textarea name="text" data-draft="text" rows="3" placeholder="今天做了什麼？結果如何？">${esc(d.text || '')}</textarea></label>${files || ''}</div>`;
+}
+function tracksHTML() {
+  const r = V.rec, d = r.draft || (r.draft = {});
+  return `<div class="trnew">${trackForm(d, `<div class="full">${groupHTML(d.files || [], { key: 'draft', cols: 4 })}</div>`)}<button type="button" class="btn pri" data-act="trAdd">加入追蹤紀錄</button></div>
+  ${r.tracks.length ? `<ol class="timeline">${sortTracks(r).map(t => trackItem(t, true)).join('')}</ol>` : '<p class="muted">還沒有追蹤紀錄。每次處理後加一筆，案件經過就會依時間排好。</p>'}`;
+}
+/* 效果無效時，把本輪 B、C、D 原樣封存再開新的一輪 */
+const roundFields = () => MODULES.ticket.sections.filter(s => s.round).flatMap(s => s.fields.map(f => ({ ...f, sec: s.title })));
+const roundHTML = o => `<details class="round"><summary>第 ${o.n} 輪改善紀錄（${showDT(o.at)} 封存）</summary>${roundFields().filter(f => o.f[f.k]).map(f => `<h4>${esc(f.label)}</h4>${f.type === 'rich' ? `<div class="reader">${sanitize(o.f[f.k])}</div>` : `<p>${esc(f.type === 'date' ? showDate(o.f[f.k]) : o.f[f.k])}</p>`}`).join('')}</details>`;
+const roundBox = r => `${r.rounds.map(roundHTML).join('')}<div class="roundbar"><span>目前是第 ${r.rounds.length + 1} 輪改善。${r.f.effective === '無效' || r.f.redo === '需要' ? '效果未達成，可以封存這一輪再重新改善。' : ''}</span><button type="button" class="btn" data-act="newRound">封存本輪，開始第 ${r.rounds.length + 2} 輪</button></div>`;
+/* 修改歷史 */
+const showVal = (k, v) => { const f = fieldsOf('ticket').find(x => x.k === k); if (Array.isArray(v)) return v.map(x => x.name || x).join('、'); return f?.type === 'rich' ? textOf(v) + (/<img/.test(v || '') ? '（含圖片）' : '') : f?.type === 'date' ? showDate(v) : v || ''; };
+function logHTML(r) {
+  if (!r.log.length) return `<p class="muted">建立於 ${showDT(r.createdAt)}，之後還沒有修改。</p>`;
+  return `<ol class="logs">${[...r.log].reverse().map(l => `<li><time>${showDT(l.at)}</time><ul>${l.changes.map(c => `<li><b>${esc(c.label)}</b><div class="diff"><del>${nl2br(showVal(c.k, c.from)) || '（空白）'}</del><ins>${nl2br(showVal(c.k, c.to)) || '（空白）'}</ins></div>${c.removed?.length ? `<div class="fgroup">${c.removed.map(x => `<button type="button" class="link" data-act="getOld" data-id="${x.id}">📎 下載被移除的 ${esc(x.name)}</button>`).join('　')}</div>` : ''}</li>`).join('')}</ul></li>`).join('')}<li><time>${showDT(r.createdAt)}</time><p>建立這張開單</p></li></ol>`;
+}
+function diffTicket(a, b) {
+  const out = [];
+  for (const f of fieldsOf('ticket')) {
+    if (['tracks', 'log', 'status'].includes(f.type)) continue;
+    if (f.type === 'files') {
+      const x = a.files[f.k] || [], y = b.files[f.k] || [], sig = l => JSON.stringify(l.map(i => [i.id, i.caption]));
+      if (sig(x) !== sig(y)) out.push({ k: f.k, label: f.label, from: x, to: y, removed: x.filter(i => !y.some(j => j.id === i.id)) });
+    } else if ((a.f[f.k] || '') !== (b.f[f.k] || '')) out.push({ k: f.k, label: f.label, from: a.f[f.k] || '', to: b.f[f.k] || '' });
+  }
+  if (a.tags.join() !== b.tags.join()) out.push({ k: 'tags', label: '標籤', from: [...a.tags], to: [...b.tags] });
+  return clone(out);
+}
+function updateLog() {
+  const r = V.rec; if (r.type !== 'ticket') return;
+  if (Date.now() - V.sessAt > SESSION_MS && !V.isNew) { V.base = V.lastSaved; V.sessAt = Date.now(); V.logId = null; }
+  if (!V.base) return; // 剛建立的開單，第一次填寫不算修改
+  const ch = diffTicket(V.base, r); let e = r.log.find(l => l.id === V.logId);
+  if (!ch.length) { if (e) r.log = r.log.filter(l => l !== e); V.logId = null; return; }
+  if (!e) { e = { id: uid('l'), changes: [] }; r.log.push(e); V.logId = e.id; }
+  e.at = Date.now(); e.changes = ch;
+}
+
+/* ---- 自動保存 ---- */
+let saving = null;
+function collect() { for (const el of V.richDirty) if (el.isConnected) { const [o, k] = slot(el.dataset.path); o[k] = readRich(el); } V.richDirty.clear(); }
+function dirty() { if (!V) return; V.dirty = true; V.edits++; saveState('編輯中…'); clearTimeout(V.timer); V.timer = setTimeout(flush, 700); }
+const saveState = (t, bad) => { const e = $('#saveState'); if (e) { e.textContent = t; e.classList.toggle('bad', !!bad); } };
+async function flush() {
+  while (saving) await saving;
+  if (!V || !V.dirty || V.conflict) return;
+  const v = V; clearTimeout(v.timer); saving = (async () => {
+    collect(); v.dirty = false; v.rec.updatedAt = Date.now(); updateLog(); saveState('儲存中…');
+    const snap = clone(v.rec), edits = v.edits;
+    try {
+      const rev = await saveRecord(snap); v.rec.rev = rev; v.lastSaved = snap; v.failed = false; localStorage.removeItem(DRAFT);
+      if (v.isNew) { v.isNew = false; history.replaceState(null, '', `#/${v.rec.type}/${v.rec.id}`); }
+      if (V === v && v.edits === edits) { saveState('已自動保存 ' + showDT(Date.now()).slice(11)); drawAside(); const l = $('#log'); if (l) l.innerHTML = logHTML(v.rec); }
+    } catch (e) {
+      v.dirty = true; v.failed = true;
+      if (e.conflict) { v.conflict = true; showConflict(); }
+      else { saveState('沒有存到', true); toast('保存失敗：' + (e.name === 'QuotaExceededError' ? '瀏覽器空間不足，請先備份再清理回收桶。' : e.message), 'bad'); keepDraft(); }
+    }
+  })(); await saving; saving = null;
+  if (V === v && v.dirty && !v.failed && !v.conflict) return flush();
+}
+/* 網頁突然關閉時，同步留一份草稿，下次開啟自動補回 */
+function keepDraft() { if (!V || !V.dirty || V.conflict) return; collect(); V.rec.updatedAt = Date.now(); updateLog(); try { localStorage.setItem(DRAFT, JSON.stringify(V.rec)); } catch (e) { /* 空間不足時仍會嘗試一般儲存 */ } }
+async function recoverDraft() {
+  let d; try { d = JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { d = null; }
+  if (d && isType(d.type)) { const cur = REC.get(d.id); if (!cur || cur.rev === d.rev) { await saveRecord(d, true); toast('已補回上次來不及保存的內容'); } }
+  localStorage.removeItem(DRAFT);
+}
+function showConflict() {
+  saveState('需要你決定', true);
+  $('#conflict').innerHTML = `<div class="alert"><p><b>這筆紀錄在另一個分頁改過了。</b>為了不蓋掉任何一邊，先暫停保存。</p><button type="button" class="btn" data-act="cfLoad">載入另一邊的版本</button><button type="button" class="btn" data-act="cfCopy">把我這邊另存一筆</button></div>`;
+}
+
+/* ---- 頁面 ---- */
+function openRecord(type, id, mode) {
+  const isNew = id === 'new', src = isNew ? newRecord(type) : REC.get(id);
+  if (!src || src.deletedAt || src.type !== type) { $('#main').innerHTML = `<h1>找不到這筆紀錄</h1><p>它可能已被刪除，請到<a href="#/trash">回收桶</a>看看。</p>`; return; }
+  V = { rec: clone(src), base: isNew ? null : clone(src), lastSaved: clone(src), isNew, dirty: false, edits: 0, richDirty: new Set(), sessAt: Date.now(), mode: mode || 'edit' };
+  drawRecord();
+}
+function drawRecord() {
+  const r = V.rec, m = MODULES[r.type], ed = V.mode === 'edit'; selectFig(null); CUR = RNG = null;
+  if (ed && !V.isNew && !V.base) { V.base = clone(V.lastSaved); }
+  $('#main').innerHTML = `<div class="rec m-${r.type}"><div class="recbar"><div class="recbar1"><a class="btn" href="#/${r.type}">‹ ${m.name}</a><span id="saveState" class="muted" role="status">${V.isNew ? '輸入後會自動保存' : '已保存'}</span><div class="seg"><label><input type="radio" name="mode" data-mode="edit" ${ed ? 'checked' : ''}><span>編輯</span></label><label><input type="radio" name="mode" data-mode="read" ${ed ? '' : 'checked'}><span>閱讀</span></label></div><button type="button" class="btn only-n" data-act="toc">目錄</button><button type="button" class="btn" data-act="more">匯出／更多</button></div>${ed ? toolbarHTML() + (r.type === 'live' ? termsHTML() : '') : ''}</div><div id="conflict"></div>
+  <div class="recgrid"><div class="sheet">${ed ? m.sections.map(s => `<section class="sec" id="sec_${s.id}"><h2>${esc(s.title)}</h2>${s.id === 'points' ? '<div class="btns secbtn"><button type="button" class="btn" data-act="market">📈 套用行情範本</button></div>' : ''}<div class="grid">${s.fields.map(fieldHTML).join('')}</div>${s.id === 'd' ? `<div id="rounds">${roundBox(r)}</div>` : ''}</section>`).join('') : docHTML(r)}</div><aside id="info" aria-label="目錄與相關資訊"></aside></div></div>`;
+  mountRich($('#main')); hydrate($('#main')); drawAside(); window.scrollTo(0, 0);
+}
+function redraw(id, html) { const e = $('#' + id); if (e) { e.innerHTML = html; mountRich(e); hydrate(e); } }
+function drawAside() {
+  const el = $('#info'); if (!el || !V) return; const r = V.rec;
+  const toc = V.mode === 'edit' ? MODULES[r.type].sections.map(s => { const box = $('#sec_' + s.id); return `<li><a data-act="jump" data-to="sec_${s.id}">${esc(s.title)}</a>${subToc(box)}</li>`; }).join('') : $$('.reader-doc>h2', $('#main')).map((h, i) => { h.id = 'rd_' + i; return `<li><a data-act="jump" data-to="rd_${i}">${esc(h.textContent)}</a></li>`; }).join('');
+  const rel = r.tags.length ? live().filter(x => x.id !== r.id && x.tags.some(t => r.tags.includes(t))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5) : [];
+  const ae = document.activeElement?.id === 'tagIn' ? $('#tagIn').value : null;
+  el.innerHTML = `<div class="ibox"><h3>目錄</h3><ul class="toc">${toc}</ul></div>
+  <div class="ibox"><h3>標籤</h3><div class="tags">${r.tags.map(t => `<span class="tag">${esc(t)}<button type="button" data-act="tagDel" data-t="${esc(t)}" aria-label="移除標籤 ${esc(t)}">×</button></span>`).join('')}</div><input id="tagIn" list="dlTags" placeholder="輸入標籤後按 Enter" aria-label="新增標籤" enterkeyhint="done"><datalist id="dlTags">${allTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+  <div class="ibox"><h3>相關資訊</h3><dl><dt>建立</dt><dd>${showDT(r.createdAt)}</dd><dt>修改</dt><dd>${V.isNew ? '尚未保存' : showDT(r.updatedAt)}</dd>${r.type === 'ticket' && dueOf(r) ? `<dt>期限</dt><dd class="${isOverdue(r) ? 'late' : ''}">${showDate(dueOf(r))}${isOverdue(r) ? '　已逾期' : ''}</dd>` : ''}</dl></div>
+  ${rel.length ? `<div class="ibox"><h3>相同標籤的紀錄</h3><ul class="rel">${rel.map(x => `<li><a href="#/${x.type}/${x.id}">${MODULES[x.type].icon} ${esc(titleOf(x))}</a></li>`).join('')}</ul></div>` : ''}<button type="button" class="btn only-n" data-act="toc">關閉目錄</button>`;
+  if (ae !== null) { const i = $('#tagIn'); i.value = ae; i.focus(); }
+}
+function subToc(box) { const hs = box ? $$('.rich h2,.rich h3', box).filter(h => h.textContent.trim()) : []; return hs.length ? `<ul>${hs.map((h, i) => { const id = box.id + '_h' + i; return `<li class="${h.tagName.toLowerCase()}"><a data-act="jump" data-to="${id}" data-hsec="${box.id}" data-hi="${i}">${esc(h.textContent)}</a></li>`; }).join('')}</ul>` : ''; }
+const allTags = () => [...new Set(live().flatMap(r => r.tags))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+function addTag(v) { for (const t of v.split(/[,，、#]+/).map(s => s.trim()).filter(Boolean)) if (!V.rec.tags.includes(t)) V.rec.tags.push(t.slice(0, 40)); dirty(); drawAside(); }
+async function addToGroup(key, files) {
+  const v = V, add = await storeFiles(files); if (!add.length || V !== v) return;
+  groupItems(key).push(...add); drawGroup(key); dirty(); toast(`已加入 ${add.length} 個檔案`);
+}
+function drawGroup(key) {
+  const old = $(`.fgroup[data-group="${key}"]`); if (!old) return; const k = key.split('.')[1];
+  const t = document.createElement('div'); t.innerHTML = groupHTML(groupItems(key), { key, cols: key === 'draft' ? 4 : V.rec.cols[k] || 3 }); const n = t.firstElementChild; old.replaceWith(n); hydrate(n);
+}
+function setStatus(to) {
+  const r = V.rec, from = r.f.status; if (from === to) return;
+  r.f.status = to; r.tracks.push({ id: uid('t'), kind: 'status', from, to, createdAt: Date.now() });
+  if (to === '已結案') {
+    if (!r.f.closeDate) { r.f.closeDate = ymd(); const i = $('[data-path="f.closeDate"]'); if (i) i.value = r.f.closeDate; }
+    if (!r.f.effective) toast('已改為結案。提醒：D. 效果確認還沒有填。');
+  }
+  const s = $('[data-path="f.status"]'); if (s) { s.value = to; s.className = STATUS_CLS[to]; }
+  redraw('tracks', tracksHTML());
+}
+
+/* ---- 輸入事件 ---- */
+document.addEventListener('input', e => {
+  if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
+  const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
+  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); return dirty(); }
+  if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
+  if (d.chtitle) { V.rec.chapters.find(c => c.id === d.chtitle).title = t.value; return dirty(); }
+  if (d.draft) { V.rec.draft[d.draft] = t.value; return dirty(); }
+  if (d.todo === 't') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).t = t.value; return dirty(); }
+});
+document.addEventListener('change', async e => {
+  if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
+  if (d.mode) { await flush(); if (V.conflict) return; V.mode = d.mode; return drawRecord(); }
+  if (d.cat !== undefined) {
+    if (t.value === '__new') { const c = await newCategory(V.rec.type); if (c) V.rec.f.cat = c; const n = document.createElement('div'); n.innerHTML = fieldHTML(fieldsOf(V.rec.type).find(f => f.type === 'cat')); t.closest('.fld').replaceWith(n.firstElementChild); if (c) dirty(); return; }
+    V.rec.f.cat = t.value; return dirty();
+  }
+  if (d.path === 'f.status') { setStatus(t.value); return dirty(); }
+  if (d.path === 'f.no') { const same = live('ticket').find(x => x.id !== V.rec.id && x.f.no === t.value.trim()); if (same) toast(`編號 ${t.value} 已經用在「${titleOf(same)}」`, 'bad'); }
+  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; redraw('rounds', roundBox(V.rec)); return dirty(); }
+  if (d.cols) { V.rec.cols[d.cols.split('.')[1]] = +t.value; drawGroup(d.cols); return dirty(); }
+  if (d.todo === 'done') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).done = t.checked; redraw('todos', todosHTML()); return dirty(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  if (e.target.id === 'tagIn') { e.preventDefault(); const v = e.target.value; e.target.value = ''; addTag(v); $('#tagIn').focus(); }
+  if (e.target.id === 'todoNew') { e.preventDefault(); ACT.todoAdd(); }
+});
+document.addEventListener('focusout', e => { if (e.target.id === 'tagIn' && V && e.target.value.trim()) { const v = e.target.value; e.target.value = ''; addTag(v); } });
+async function newCategory(m) {
+  const { v, data } = await dialog({ title: '新增分類', body: `<label>分類名稱<input name="c" maxlength="30" autofocus></label>`, buttons: [['ok', '新增分類', 'pri']] });
+  const c = data.c.trim(); if (v !== 'ok' || !c) return ''; if (!CFG.cats[m].includes(c)) { CFG.cats[m].push(c); await saveCfg(); } return c;
+}
+
+/* ---- 按鈕 ---- */
+const ACT = {
+  openRich(b) { const path = b.dataset.path, f = { label: b.dataset.label, main: 1 }, d = document.createElement('div'); d.innerHTML = richHTML(path, f, ''); const n = d.firstElementChild; $('.rich', n).classList.remove('main'); b.closest('.fld').replaceWith(n); mountRich(n); $('.rich', n).focus(); },
+  jump(b) { let el = $('#' + b.dataset.to); if (b.dataset.hsec) el = $$('#' + b.dataset.hsec + ' .rich h2,#' + b.dataset.hsec + ' .rich h3').filter(h => h.textContent.trim())[+b.dataset.hi]; $('#info').classList.remove('open'); el?.scrollIntoView({ block: 'start' }); },
+  toc() { $('#info').classList.toggle('open'); },
+  tagDel(b) { V.rec.tags = V.rec.tags.filter(t => t !== b.dataset.t); dirty(); drawAside(); },
+  ytPlay(b) { b.parentElement.innerHTML = `<iframe class="yt" src="https://www.youtube-nocookie.com/embed/${b.dataset.id}" title="YouTube 直播" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`; },
+  todoAdd() { const i = $('#todoNew'), v = i.value.trim(); if (!v) return i.focus(); V.rec.todos.push({ id: uid('d'), t: v, done: false }); redraw('todos', todosHTML()); $('#todoNew').focus(); dirty(); },
+  todoDel(b) { V.rec.todos = V.rec.todos.filter(t => t.id !== b.parentElement.dataset.id); redraw('todos', todosHTML()); dirty(); },
+  chAdd() { collect(); const c = { id: uid('c'), title: '', f: {} }; V.rec.chapters.push(c); $('[data-act="chAdd"]').insertAdjacentHTML('beforebegin', chapterHTML(c, V.rec.chapters.length - 1)); mountRich($('#ch_' + c.id)); $('#ch_' + c.id + ' input').focus(); dirty(); },
+  async chDel(b) { const id = b.closest('.chap').dataset.ch; collect(); const c = V.rec.chapters.find(x => x.id === id); if ((c.title || Object.values(c.f).some(Boolean)) && !await confirmDlg('刪除這個章節？', `「${c.title || '未命名章節'}」的內容會從這堂課移除。`, '刪除章節')) return; V.rec.chapters = V.rec.chapters.filter(x => x.id !== id); drawChapters(); dirty(); },
+  chUp(b) { collect(); const a = V.rec.chapters, i = a.findIndex(x => x.id === b.closest('.chap').dataset.ch); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; drawChapters(); dirty(); } },
+  async importText() { const [f] = await pickFiles({ accept: '.txt,.srt,.vtt,.md,text/plain', multiple: false }); if (!f) return; const buf = await f.arrayBuffer(); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder(new Uint8Array(buf)[0] === 0xff ? 'utf-16le' : 'big5').decode(buf); } const a = $('[data-path="f.transcript"]'); setText(a, (a.value ? a.value + '\n' : '') + t.replace(/^\uFEFF/, '').replace(/\r/g, '')); toast(`已匯入「${f.name}」`); },
+  cleanText() { const a = $('[data-path="f.transcript"]'); setText(a, cleanTranscript(a.value)); },
+  ai() { collect(); aiDialog(); },
+  async gAdd(b) { const k = b.closest('.fgroup').dataset.group; const fs = await pickFiles(); if (fs.length) addToGroup(k, fs); },
+  async gSwap(b) { const k = b.closest('.fgroup').dataset.group, id = b.closest('[data-id]').dataset.id, wasImg = !!b.closest('.gpic'); const [x] = await storeFiles((wasImg ? await pickImages(false) : await pickFiles({ multiple: false })).slice(0, 1), wasImg); if (!x) return; const a = groupItems(k), i = a.findIndex(y => y.id === id); x.caption = a[i].caption; a[i] = x; drawGroup(k); dirty(); toast('已替換'); },
+  gDel(b) { const k = b.closest('.fgroup').dataset.group, id = b.closest('[data-id]').dataset.id, [o, p] = groupRef(k); o[p] = o[p].filter(x => x.id !== id); drawGroup(k); dirty(); toast('已刪除'); },
+  gMove(b) { const k = b.closest('.fgroup').dataset.group, a = groupItems(k), pics = a.filter(isImg), i = pics.findIndex(x => x.id === b.closest('[data-id]').dataset.id), j = i + +b.dataset.n; if (j < 0 || j >= pics.length) return; const x = a.indexOf(pics[i]), y = a.indexOf(pics[j]); [a[x], a[y]] = [a[y], a[x]]; drawGroup(k); dirty(); },
+  gGet(b) { saveFileAs(b.closest('[data-id]').dataset.id); }, getOld(b) { saveFileAs(b.dataset.id); },
+  zoomGroup(b) { const g = b.closest('.fgroup'), all = $$('.gpic', g); lightbox(all.map(p => ({ id: p.dataset.id, caption: $('.cap', p)?.value || $('figcaption', p)?.textContent || '' })), all.indexOf(b.closest('.gpic'))); },
+  trAdd() {
+    const r = V.rec, d = r.draft, text = (d.text || '').trim(); if (!text && !d.files?.length) { toast('請先寫下處理內容，或附上照片', 'bad'); return $('[data-draft="text"]').focus(); }
+    r.tracks.push({ id: uid('t'), kind: 'note', date: d.date || ymd(), stage: d.stage || TRACK_STAGES[0], by: d.by ?? CFG.userName, text, files: d.files || [], versions: [], createdAt: Date.now() });
+    r.draft = { by: d.by }; if (r.f.status === STATUS[0]) { setStatus(STATUS[1]); toast('已加入追蹤紀錄，狀態改為「處理中」'); } else toast('已加入追蹤紀錄');
+    redraw('tracks', tracksHTML()); dirty();
+  },
+  async trEdit(b) {
+    const t = V.rec.tracks.find(x => x.id === b.closest('.tl').dataset.id); const { v, data } = await dialog({ title: '修改追蹤紀錄', body: trackForm(t) + '<p class="muted">修改前的內容會保留在這筆紀錄下方。</p>', buttons: [['ok', '儲存修改', 'pri']], wide: true });
+    if (v !== 'ok' || ['date', 'stage', 'by', 'text'].every(k => (t[k] || '') === data[k])) return;
+    t.versions.push({ date: t.date, stage: t.stage, by: t.by, text: t.text, savedAt: Date.now() }); Object.assign(t, { date: data.date || t.date, stage: data.stage, by: data.by, text: data.text }); redraw('tracks', tracksHTML()); dirty();
+  },
+  async trVoid(b) { const t = V.rec.tracks.find(x => x.id === b.closest('.tl').dataset.id); const { v, data } = await dialog({ title: '作廢這筆追蹤紀錄？', body: '<p>原文會保留並標示作廢，不會消失。</p><label>作廢原因<input name="r" autofocus></label>', buttons: [['ok', '作廢', 'danger']] }); if (v !== 'ok') return; t.void = { at: Date.now(), reason: data.r }; redraw('tracks', tracksHTML()); dirty(); },
+  async newRound() {
+    collect(); const r = V.rec, f = {}; roundFields().forEach(x => { if (r.f[x.k]) f[x.k] = r.f[x.k]; });
+    if (!Object.keys(f).length) return toast('B、C、D 還沒有內容，不需要封存', 'bad');
+    if (!await confirmDlg(`開始第 ${r.rounds.length + 2} 輪改善？`, '目前的矯正措施、預防措施與效果確認會原樣封存，隨時可以查看；欄位會清空，讓你填寫新的一輪。', '封存並重新改善', 'pri')) return;
+    r.rounds.push({ n: r.rounds.length + 1, at: Date.now(), f }); roundFields().forEach(x => delete r.f[x.k]);
+    setStatus(STATUS[3]); dirty(); await flush(); V.base = clone(V.rec); V.logId = null; drawRecord(); $('#sec_b').scrollIntoView();
+  },
+  async more() {
+    const r = V.rec; await flush(); if (V.isNew) return toast('這筆還是空白的，先輸入內容再匯出', 'bad');
+    const { v } = await dialog({ title: titleOf(r), body: '<p>PDF 會開啟列印視窗，請在「目的地」選「另存為 PDF」。JSON 可以在另一台裝置匯入。</p>', buttons: [['del', '移到回收桶', 'danger'], ['json', '匯出 JSON'], ['pdf', '匯出 PDF', 'pri']] });
+    if (v === 'pdf') exportPDF(V.rec); if (v === 'json') exportOne(V.rec); if (v === 'del') trashRecord(r.id);
+  },
+  async cfLoad() { V.dirty = false; const { type, id } = V.rec; REC.set(id, await dbGet('records', id)); openRecord(type, id); },
+  async cfCopy() { collect(); const c = clone(V.rec); c.id = uid('r'); c.rev = 0; const k = MODULES[c.type].titleKey; c.f[k] = (c.f[k] || '') + '（另存）'; await saveRecord(c); V.dirty = false; REC.set(V.rec.id, await dbGet('records', V.rec.id)); location.hash = `#/${c.type}/${c.id}`; }
+};
+function drawChapters() { redraw('chapters', V.rec.chapters.map(chapterHTML).join('') + '<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button>'); }
+function setText(a, v) { a.value = v; a.dispatchEvent(new Event('input', { bubbles: true })); }
+function cleanTranscript(t) {
+  const T = '\\[?\\(?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,3})?\\)?\\]?', out = [];
+  for (let l of t.replace(/\r/g, '').split('\n')) {
+    l = l.trim(); if (!l || l === 'WEBVTT' || /^(NOTE|Kind:|Language:)/.test(l) || new RegExp(`^${T}\\s*-->`).test(l)) continue;
+    l = l.replace(new RegExp(`^${T}\\s*`), '').replace(/<[^>]+>/g, '').trim();
+    if (l && l !== out[out.length - 1]) out.push(l);
+  }
+  // SRT 的流水號：只有原文含有 --> 時才移除，避免誤刪內容裡的數字
+  return (/-->/.test(t) ? out.filter(l => !/^\d+$/.test(l)) : out).join('\n');
+}
+async function trashRecord(id) {
+  const r = REC.get(id); if (!r || !await confirmDlg('移到回收桶？', `「${titleOf(r)}」會移到回收桶，之後可以還原。`, '移到回收桶')) return;
+  if (V?.rec.id === id) V = null;
+  await saveRecord({ ...r, deletedAt: Date.now() }); toast('已移到回收桶'); if (location.hash === '#/' + r.type) route(); else location.hash = '#/' + r.type;
+}
