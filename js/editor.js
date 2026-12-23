@@ -504,7 +504,7 @@ document.addEventListener('keydown', e => {
 /* 字放大／縮小：選取的字一次跳一級（標準 → 大 → 更大 → 特大）；沒有選字時，整行一起變 */
 const FS_STEPS = ['0.85rem', '', '1.2rem', '1.4rem', '1.7rem'];
 function fontStep(d) {
-  const sel = getSelection(); if (!sel.rangeCount || !CUR) return;
+  const sel = getSelection(); if (!sel.rangeCount || !CUR) return; const sy = window.scrollY; requestAnimationFrame(() => window.scrollTo(0, sy)); setTimeout(() => window.scrollTo(0, sy), 60);
   if (sel.isCollapsed) { const blk = caretEl()?.closest('li,p,h2,h3,td,th'); if (!blk || !CUR.contains(blk)) return toast('先選取要放大的字', 'bad'); const r = document.createRange(); r.selectNodeContents(blk); sel.removeAllRanges(); sel.addRange(r); }
   const rg = sel.getRangeAt(0), anc = rg.commonAncestorContainer.nodeType === 1 ? rg.commonAncestorContainer : rg.commonAncestorContainer.parentElement;
   const inside = [...anc.querySelectorAll('span[style*="font-size"]')].find(x => rg.intersectsNode(x));
