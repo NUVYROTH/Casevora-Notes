@@ -196,3 +196,7 @@ input[type=range]{width:100%;min-height:0;padding:0;border:0;background:none;acc
 .chip{border:2px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 12px;min-height:36px;font-weight:700;white-space:nowrap}
 .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}.chip.add{border-style:dashed;color:var(--soft)}
 .fgroup.pastehere .gadd{border-color:var(--brand);background:var(--tint)}
+
+.phelp{background:var(--paper);border:2px dashed var(--line);border-radius:16px;padding:6px 16px;margin:-8px 0 18px}
+.phelp summary{font-weight:700;color:var(--brand-d);padding:4px 0}.phelp ul{margin:6px 0 8px;padding-left:1.3em}.phelp li+li{margin-top:4px}
+.rec .phelp{margin:10px 0 0}

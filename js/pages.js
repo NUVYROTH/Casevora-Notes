@@ -3,7 +3,24 @@
 const FLT = {};
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
-const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>`;
+const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + helpBox(t);
+/* 每一頁上方的「這頁怎麼用」，點開才看得到 */
+const PAGE_HELP = {
+  首頁: ['上面的數字卡點一下，會直接打開那一類的清單。', '按「新增直播筆記」「新增上課筆記」「新增交易單」開始寫。', '「最近新增」「最近更新」點標題就會打開那一篇。', '出現黃色提醒時，按「下載備份」把資料存一份到電腦。'],
+  直播重點: ['每看完一場直播，按「新增直播筆記」寫一篇。分類預設是「復盤＋今日規劃」。', '上面的搜尋框可以找標題和內文，也可以篩選分類和日期。', '點標題打開，進去後可以切換「編輯」和「閱讀」。'],
+  上課重點: ['每上完一堂課，按「新增上課筆記」寫一篇。', '上面可以搜尋、篩選分類和日期，點標題打開。'],
+  開單紀錄: ['每做一筆交易，按「新增交易單」記一張。編號會自動用今天的日期加流水號。', '上面的標籤可以只看「計畫中」「持倉中」「已出場」。', '可以用商品和結果篩選，點商品名稱打開那張單。'],
+  資料與備份: ['筆記和圖片只存在這台裝置的這個瀏覽器，清除瀏覽資料就會不見。', '建議每週按一次「下載備份」，把備份檔存到電腦或雲端硬碟。', '換電腦或換瀏覽器時，用「匯入備份」把資料搬過去。'],
+  回收桶: ['刪除的筆記會先放在這裡。', '按「還原」就會回到原本的清單，按「永久刪除」就救不回來了。'],
+  設定: ['「外觀」可以換色調、字體，還能放一張背景圖，用兩條拉桿調淡化和卡片透明度。', '「分類」管理三種筆記的分類。', '「常用進場依據」和「常用術語」可以自己加、改、刪、調順序。'],
+  搜尋結果: ['會同時找三種筆記的標題、內文、分類和標籤。', '點標題打開那一篇。']
+};
+const REC_HELP = {
+  live: ['分類預設是「復盤＋今日規劃」，標題可以寫日期或這場的重點。', '在「直播重點」裡可以直接 Ctrl+V 貼上老師的圖，或從電腦拖進來。', '工具列的「🏷️ 術語」先點分類再點術語，就會插入到游標的地方，用「✕ 收起」關掉。', '停下來約一秒會自動保存，也可以按「💾 儲存」。', '「盈虧比計算」填進場、停損、止盈價就會算出幾 R。'],
+  class: ['填課程名稱和日期，重點寫在「上課重點」。', '圖片可以直接 Ctrl+V 貼上，或拖進來。', '停下來約一秒會自動保存，也可以按「💾 儲存」。'],
+  ticket: ['交易編號會自動產生，交易類別預設「日內」。', '「進場依據」點常用選項就會加進去，再點一次拿掉。按「＋ 新增常用」可以加自己的。', '填進場價、停損價、止盈價，就會自動算出計畫盈虧比。手數不會算可以空著。', '截圖：點一下「進場截圖」那一格，再按 Ctrl+V 貼上；也可以按「上傳檔案」。', '日期欄空著時點一下，會先帶今天。', '出場後填出場價和結果，會算出實際盈虧比。']
+};
+function helpBox(t, list = PAGE_HELP[t]) { return list ? `<details class="phelp"><summary>❓ 這頁怎麼用</summary><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''; }
 const newBtn = m => `<a class="btn pri m-${m}" href="#/${m}/new">＋ 新增${MODULES[m].unit}</a>`;
 function backupNote() {
   if (!REC.size) return ''; const d = CFG.lastBackup ? Math.floor((Date.now() - CFG.lastBackup) / 864e5) : -1;
