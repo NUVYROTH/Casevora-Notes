@@ -32,6 +32,8 @@ const saveStep = n => gStep(n, '存檔', gC(gR(`<span class="gx-s" style="flex:1
 const pasteStep = (n, title, where) => gStep(n, title, gC(gR(`${gB('＋ 上傳檔案', { n: 1 })}`) + gDash('📋 點一下這裡，再按 Ctrl+V 貼上') + gR(`${gN(2)}<span class="gx-ph"></span><span class="gx-ph b"></span>`)),
   `<p>按「＋ 上傳檔案」${gN(1)}選圖片，可以一次選好幾張，也可以把圖片拖進來。</p><p>💻 截圖後，<b>先點一下${where}那一格</b>，再按 <b>Ctrl+V</b> 就貼進來${gN(2)}。點圖片可以放大看。</p>`);
 
+const grpStep = (n, m) => gStep(n, '依年、月、週分組，匯出', gC(gR(`${gIn('不分組 ▾')}${gIn('依月分組 ▾', 1)}${gN(1)}`) + gR(`<b class="gx-s" style="color:var(--ink)">📅 2026 年 12 月（5）</b>`) + gR(`${gB('⬇ 匯出', { hl: 1, n: 2 })}${gB('＋ 新增' + m, { dk: 1 })}`)),
+  `<p>展開「篩選與排序」，「分組」選<b>依年、依月或依週</b>${gN(1)}，清單會照日期分成一段一段，每段標題寫幾筆。</p><p>按右上角「⬇ 匯出」${gN(2)}可以選期間、要哪幾種、依年／月／週分類、要不要含內文，下載 <b>Excel</b> 或備份檔。詳細看「統計分析」的說明。</p>`);
 const GUIDES = {
   home: { t: '首頁使用說明', steps: () => [
     gStep(1, '看數字卡', gC(gR(`${gK(2, '直播筆記')}${gK(1, '持倉中', 'b')}${gK('60%', '勝率', 'ok')}${gN(1)}`)),
@@ -49,13 +51,15 @@ const GUIDES = {
     gStep(2, '搜尋、篩選', gC(gR(gIn('🔍 搜尋標題、內文', 1) + gN(1)) + gR(`${gIn('分類 ▾')}${gIn('日期')}${gN(2)}`)),
       `<p>搜尋框${gN(1)}可以找標題和內文；展開篩選${gN(2)}可以只看某個分類或某段日期。</p>`),
     gStep(3, '打開一篇', gC(gR(`<span class="gx-s" style="flex:1"><b>12/23 黃金復盤</b></span>${gN(1)}`)),
-      `<p>點標題${gN(1)}打開。進去後上方可以切換「編輯」和「閱讀」。</p>`)
+      `<p>點標題${gN(1)}打開。進去後上方可以切換「編輯」和「閱讀」。</p>`),
+    grpStep(4, '直播筆記')
   ] },
   list_class: { t: '上課重點清單使用說明', steps: () => [
     gStep(1, '新增上課筆記', gC(gR(`<b style="flex:1">上課重點</b>${gB('＋ 新增上課筆記', { dk: 1, hl: 1, n: 1 })}`)),
       `<p>每上完一堂課，按「＋ 新增上課筆記」${gN(1)}，填課程名稱和日期。</p>`),
     gStep(2, '搜尋、篩選、打開', gC(gR(gIn('🔍 搜尋', 1) + gN(1)) + gR(`<span class="gx-s" style="flex:1"><b>SMC 基礎第 3 堂</b></span>${gN(2)}`)),
-      `<p>搜尋框${gN(1)}可以找標題和內文，篩選可以選分類和日期；點標題${gN(2)}打開。</p>`)
+      `<p>搜尋框${gN(1)}可以找標題和內文，篩選可以選分類和日期；點標題${gN(2)}打開。</p>`),
+    grpStep(3, '上課筆記')
   ] },
   list_ticket: { t: '開單紀錄使用說明', steps: () => [
     gStep(1, '新增交易單', gC(gR(`<b style="flex:1">開單紀錄</b>${gB('＋ 新增交易單', { dk: 1, hl: 1, n: 1 })}`)),
@@ -63,7 +67,22 @@ const GUIDES = {
     gStep(2, '依狀態看', gC(gR(`${gB('全部')}${gB('計畫中')}${gB('持倉中', { dk: 1, hl: 1, n: 1 })}${gB('已出場')}`)),
       `<p>上面的標籤${gN(1)}可以只看「計畫中」「持倉中」或「已出場」。</p><p class="muted small">還沒進場是計畫中；加第一筆追蹤紀錄會自動變持倉中；填了出場結果會變已出場。</p>`),
     gStep(3, '篩選、打開', gC(gR(`${gIn('商品 ▾', 1)}${gIn('結果 ▾')}${gN(1)}`) + gR(`<span class="gx-s" style="flex:1"><b>USDJPY</b> 做空</span>${gN(2)}`)),
-      `<p>可以用商品、結果篩選${gN(1)}；點商品名稱${gN(2)}打開那張單。</p>`)
+      `<p>可以用商品、結果篩選${gN(1)}；點商品名稱${gN(2)}打開那張單。</p>`),
+    grpStep(4, '交易單')
+  ] },
+  stats: { t: '統計分析使用說明', note: ['統計只供複習自己的紀錄，不是買賣建議。'], steps: () => [
+    gStep(1, '選期間', gC(gR(`${gN(1)}<span class="gx-seg"><i>年度</i><i class="on">每月</i><i>每週</i></span>`) + gR(`${gN(2)}${gB('◀')}${gIn('2026 年 ▾')}${gIn('12 月 ▾')}${gB('▶')}`) + gR(`${gB('回到本期', { n: 3 })}`)),
+      `<p>先選「年度／每月／每週」${gN(1)}，再選年份、月份或第幾週${gN(2)}，下面的數字、圖表和清單都會跟著換。</p><p>按 <b>◀ ▶</b> 跳上一期／下一期（例：1 月按 ◀ 會到去年 12 月）。按「回到本期」${gN(3)}回到今天所在的那一期。</p><p class="muted small">每筆依它的直播日期、上課日期、交易單的進場日期分到各期；沒填日期的不會算進來。</p>`),
+    gStep(2, '看數字卡、點開', gC(gR(`${gK(3, '直播筆記')}${gK(5, '交易單')}${gN(1)}`) + gR(`${gK('60%', '勝率', 'ok')}<span class="gx-k">+250<small>損益合計<br><b style="color:#1b8a4a">▲ +20%</b></small></span>${gN(2)}`)),
+      `<p>數字卡${gN(1)}點一下會列出是哪幾筆，再點標題就打開。</p><p>卡片上的 <b>▲▼</b>${gN(2)} 是比上一期（去年／上月／上週）；這一期還沒過完時，上一期只算到同一天，不會拿半個月比整個月。</p><p><b style="color:#1b8a4a">綠色＝變好</b>（勝率、損益、筆記變多），<b style="color:#c8372d">紅色＝變差</b>；交易單數量只看多少，用灰色。</p><p class="muted small">勝率只算止盈和止損；損益合計只算已出場、有填「損益金額」的單；平均實際盈虧比要有出場價。</p>`),
+    gStep(3, '交易結果、依商品、依進場依據', gC(gR(`<span class="gx-donut" style="width:56px;height:56px;flex:none"></span><span class="gx-s">止盈 3　止損 2　保本 1</span>${gN(1)}`)) + gC(gR(`<span class="gx-s" style="width:60px">EURUSD</span><span class="gx-bar" style="width:70%"></span>${gN(2)}`) + gR(`<span class="gx-s" style="width:60px">CISD</span><span class="gx-bar" style="width:45%"></span>`)),
+      `<p>圓餅圖${gN(1)}是這段期間交易單的結果；點右邊的一列，列出那些單。</p><p>「依商品」「依進場依據」「交易類別」${gN(2)}每一列寫幾筆、勝率和損益，點一列就列出那些單，看哪個商品或哪個進場依據最常賺。</p><p>「直播分類」「講者」可以看這段期間看了哪些直播、上了誰的課。</p>`),
+    gStep(4, '趨勢圖', gC(`<svg viewBox="0 0 200 70" style="width:100%;height:auto;display:block"><line x1="10" x2="190" y1="60" y2="60" stroke="#c9bda6"/><polyline points="10,40 40,35 70,28 100,38 130,20 160,12 190,30" fill="none" stroke="#d9534f" stroke-width="2"/><polyline points="10,50 40,44 70,46 100,30 130,34 160,26 190,40" fill="none" stroke="#2a78d6" stroke-width="2"/></svg>` + gR(`${gB('看數字表格', { n: 1 })}`), '📈 趨勢'),
+      `<p>選年度看<b>每個月</b>、選每月看<b>每一週</b>、選每週看<b>每一天</b>：上面是直播、上課、交易單的數量，下面是損益（綠＝賺、紅＝賠）。滑鼠移到點或長條上看數字。</p><p>「看數字表格」${gN(1)}會列出每一段的數字。</p>`),
+    gStep(5, '依年、月、週分組的紀錄', gC(gR(`<b class="gx-s" style="color:var(--ink)">▾ 12/21–12/27 那週</b><span class="gx-s">📺 2　📋 3</span>${gN(1)}`) + gR(`<span class="gx-s" style="flex:1">📋 USDJPY　止盈 +120</span><span class="gx-s">12/23</span>`)),
+      `<p>最下面把這段期間的紀錄分好組${gN(1)}：年度依月份、每月依週、每週依日期。點組名展開或收起，點標題打開那一筆。</p>`),
+    gStep(6, '可選項目匯出', gC(gR(`${gB('⬇ 匯出', { dk: 1, hl: 1, n: 1 })}`) + gR(`${gIn('期間：目前統計的期間', 1)}${gN(2)}`) + gR(`<span class="gx-ck">✓</span><span class="gx-s">直播</span><span class="gx-ck">✓</span><span class="gx-s">交易單</span>${gIn('依週分類 ▾')}${gN(3)}`) + gR(`${gB('Excel', { hl: 1, n: 4 })}${gB('備份檔')}`)),
+      `<p>按「⬇ 匯出」${gN(1)}，依序選：</p><p><b>期間</b>${gN(2)}：目前統計的期間、全部或自訂日期。<b>要匯出哪些</b>${gN(3)}：直播、上課、交易單可以只勾幾種。<b>分類方式</b>：依年、依月或依週。<b>內容</b>：要不要含筆記內文。</p><p><b>格式</b>${gN(4)}：Excel 會有「統計摘要」（每一期一列：筆數、勝率、損益）和每種筆記一張表，每列都有「期間」欄；備份檔含圖片，可以用「還原備份」匯回來。下面會先顯示符合幾筆。</p>${isCloud() ? '<p class="muted small">雲端版按下載後會先跳出確認視窗，按同意才會存到電腦。</p>' : ''}`)
   ] },
   rec_live: { t: '直播筆記使用說明', note: ['盈虧比計算只供記錄與比較，不是買賣建議。'], steps: () => [
     gStep(1, '填直播資料', gC(gR(gIn('直播標題：12/23 黃金復盤', 1)) + gR(`${gIn('2026/12/23')}${gIn('復盤＋今日規劃 ▾', 1)}${gN(1)}`)),
@@ -142,4 +161,4 @@ document.addEventListener('toggle', e => { const k = e.target.dataset?.guide; if
 Object.assign(ACT, { openGuide() { const d = $('details.gdet'); if (!d) return; d.open = true; $('#guideCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 /* 使用說明頁：注意事項＋全部說明 */
 const helpPage = () => `<section class="panel"><h2>注意事項</h2><ul class="nlist">${NOTES().map(x => `<li>${x}</li>`).join('')}</ul></section>`
-  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');
+  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'stats', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');

@@ -3,7 +3,7 @@
 const FLT = {};
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
-const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
+const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '統計分析', '資料與備份'].includes(t) ? importantBar() : '');
 const newBtn = m => `<a class="btn pri m-${m}" href="#/${m}/new">＋ 新增${MODULES[m].unit}</a>`;
 function backupNote() {
   if (!REC.size) return ''; const d = CFG.lastBackup ? Math.floor((Date.now() - CFG.lastBackup) / 864e5) : -1;
@@ -23,15 +23,15 @@ const PAGES = {
     ${todos.length ? `<section class="panel"><h2>直播待執行事項（${todos.length}）</h2><ul class="mini">${todos.slice(0, 8).map(([r, t]) => `<li><a href="#/live/${r.id}"><span class="t">☐ ${esc(t.t)}</span><span class="muted">${esc(titleOf(r))}</span></a></li>`).join('')}</ul></section>` : ''}`;
   },
   list(m, qs) {
-    const M = MODULES[m], f = FLT[m] || (FLT[m] = { q: '', cat: '', tag: '', from: '', to: '', st: '', unit: '', owner: '', sort: 'event', dir: 'desc' });
+    const M = MODULES[m], f = FLT[m] || (FLT[m] = { q: '', cat: '', tag: '', from: '', to: '', st: '', unit: '', owner: '', sort: 'event', dir: 'desc', grp: '' });
     if (qs.has('st')) { Object.assign(f, { q: '', cat: '', tag: '', from: '', to: '', unit: '', owner: '', st: qs.get('st') }); }
     const all = live(m), opt = (vals, cur, any) => `<option value="">${any}</option>` + [...new Set([...vals, ...(cur ? [cur] : [])].filter(Boolean))].map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const uniq = k => all.map(r => r.f[k]), n = s => s === '逾期' ? all.filter(isOverdue).length : s === '未結案' ? all.filter(r => r.f.status !== '已結案').length : all.filter(r => r.f.status === s).length;
-    return head(M.icon, M.name, newBtn(m)) + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
+    return head(M.icon, M.name, `<button type="button" class="btn" data-act="statExport" data-m="${m}">⬇ 匯出</button>` + newBtn(m)) + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
     <details class="filters" ${innerWidth > 900 || f.cat || f.tag || f.from || f.to || f.unit || f.owner ? 'open' : ''}><summary>篩選與排序</summary><div class="fbar"><input data-f="q" type="search" value="${esc(f.q)}" placeholder="${m === 'ticket' ? '交易編號、商品或關鍵字' : '關鍵字'}" aria-label="關鍵字"><select data-f="cat" aria-label="分類">${opt([...CFG.cats[m], ...uniq('cat')], f.cat, m === 'ticket' ? '所有類別' : '所有分類')}</select>
     ${m === 'ticket' ? `<select data-f="unit" aria-label="商品">${opt(uniq('item'), f.unit, '所有商品')}</select><select data-f="owner" aria-label="結果">${opt([...RESULTS, ...uniq('result')], f.owner, '所有結果')}</select>` : ''}<select data-f="tag" aria-label="標籤">${opt(all.flatMap(r => r.tags), f.tag, '所有標籤')}</select>
     <label>${M.dateLabel} <input data-f="from" type="date" value="${f.from}" aria-label="開始日期"></label><label>到 <input data-f="to" type="date" value="${f.to}" aria-label="結束日期"></label>
-    <select data-f="sort" aria-label="排序">${[['event', '依' + M.dateLabel], ['createdAt', '依新增日期'], ['updatedAt', '依修改日期']].map(o => `<option value="${o[0]}" ${o[0] === f.sort ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><select data-f="dir" aria-label="排序方向"><option value="desc" ${f.dir === 'desc' ? 'selected' : ''}>新的在前</option><option value="asc" ${f.dir === 'asc' ? 'selected' : ''}>舊的在前</option></select><button class="link" data-act="clearF">清除條件</button></div></details><div id="rows">${rowsHTML(m)}</div></div>`;
+    <select data-f="grp" aria-label="分組"><option value="">不分組</option>${Object.entries(GRP).map(([k, g]) => `<option value="${k}" ${f.grp === k ? 'selected' : ''}>${g[0]}分組</option>`).join('')}</select><select data-f="sort" aria-label="排序">${[['event', '依' + M.dateLabel], ['createdAt', '依新增日期'], ['updatedAt', '依修改日期']].map(o => `<option value="${o[0]}" ${o[0] === f.sort ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><select data-f="dir" aria-label="排序方向"><option value="desc" ${f.dir === 'desc' ? 'selected' : ''}>新的在前</option><option value="asc" ${f.dir === 'asc' ? 'selected' : ''}>舊的在前</option></select><button class="link" data-act="clearF">清除條件</button></div></details><div id="rows">${rowsHTML(m)}</div></div>`;
   },
   search(_, qs) {
     const q = (qs.get('q') || '').trim(), hit = q ? live().filter(r => matches(r, q)).sort((a, b) => b.updatedAt - a.updatedAt) : [];
@@ -73,7 +73,7 @@ function filterRows(m) {
 }
 function rowsHTML(m) {
   const L = filterRows(m); if (!live(m).length) return `<div class="empty"><p>還沒有${MODULES[m].unit}。</p>${newBtn(m)}</div>`;
-  return L.length ? `<p class="muted cnt">共 ${L.length} 筆</p><ul class="rows m-${m}">${L.map(r => rowHTML(r, FLT[m].q)).join('')}</ul>` : '<p class="empty">沒有符合條件的紀錄。試著清除條件，或換個關鍵字。</p>';
+  return L.length ? `<p class="muted cnt">共 ${L.length} 筆</p>${groupRowsHTML(m, L, FLT[m].q)}` : '<p class="empty">沒有符合條件的紀錄。試著清除條件，或換個關鍵字。</p>';
 }
 function rowHTML(r, q) {
   const M = MODULES[r.type], bits = [showDate(r.f[M.dateKey]), r.f.cat, ...M.metaKeys.map(k => r.f[k])].filter(Boolean);
