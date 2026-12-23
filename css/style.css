@@ -338,3 +338,6 @@ html.hasbg #main>.muted,html.hasbg #main>p,html.hasbg .ph+.muted{background:rgba
 #side nav .n-quick{display:flex;gap:12px;align-items:center;width:calc(100% - 14px);margin:6px 0 0 6px;padding:9px 14px;border:2px solid var(--gold,#e0b84a);border-radius:12px;background:rgba(255,255,255,.75);font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
 #side nav .n-quick>span{font-size:1.2rem;line-height:1}#side nav .n-quick:hover{background:#fff}
 html.sidemini #side nav .n-quick{justify-content:center;padding-inline:0}html.sidemini #side nav .n-quick b{display:none}
+
+/* 清單項目裡的圖片 */
+.rich li>figure,.reader li>figure{margin:.5em 0 .6em}

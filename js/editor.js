@@ -17,25 +17,27 @@ const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格�
 const figHTML = x => `<figure data-fid="${x.id}" data-w="100" data-align="center"><img data-fid="${x.id}"><figcaption></figcaption></figure>`;
 
 function mountRich(root) { $$('.rich', root).forEach(el => { prepFigs(el); hydrate(el); }); }
-/* 圖片如果被包在清單項目或段落裡，游標會點不到旁邊的字，所以把圖片移到外面，自成一段 */
+/* 清單裡的圖片：圖片放在那一項裡面，編號才會連續（1. 文字＋圖片，下一項是 2.） */
+function mergeSplitLists(ed) {
+  for (const L1 of [...ed.children]) {
+    if (!L1.isConnected || !/^(OL|UL)$/.test(L1.tagName) || !L1.lastElementChild) continue;
+    let n = L1.nextElementSibling; const figs = [];
+    while (n && n.tagName === 'FIGURE') { figs.push(n); n = n.nextElementSibling; }
+    if (!figs.length || !n || n.tagName !== L1.tagName) continue;
+    if (L1.tagName === 'OL' && (n.start || 1) !== (L1.start || 1) + $$(':scope>li', L1).length) continue;
+    L1.lastElementChild.append(...figs); while (n.firstChild) L1.append(n.firstChild); n.remove();
+  }
+}
+/* 圖片被包在段落或標題裡會讓游標亂跑：移到外面（清單項目裡的段落就移到那一項底下） */
 function liftFigs(ed) {
-  let prevTop = null, prevFig = null;
   $$('figure', ed).forEach(f => {
-    if (f.parentNode === ed || f.parentElement.closest('td,th,aside,figcaption')) return;
-    let top = f; while (top.parentNode && top.parentNode !== ed) top = top.parentNode;
-    if (top.parentNode !== ed) return;
-    if (top === prevTop && prevFig) { prevFig.after(f); prevFig = f; return; }
-    const li = f.closest('li'), holder = f.parentElement;
-    if (li && li.parentElement === top && li.nextElementSibling) {
-      const rest = document.createElement(top.tagName); if (top.tagName === 'OL') rest.start = (top.start || 1) + [...top.children].indexOf(li) + 1;
-      while (li.nextElementSibling) rest.append(li.nextElementSibling); top.after(rest);
-    }
-    top.after(f); prevTop = top; prevFig = f;
-    if (holder && holder !== li && holder.tagName === 'P' && !holder.textContent.trim() && !$('img', holder)) holder.remove();
+    const h = f.parentElement; if (!h || h === ed || !/^(P|H[1-6]|SPAN|B|STRONG|I|EM|U|FONT|A)$/.test(h.tagName) || h.closest('td,th,aside,figcaption')) return;
+    let top = h; while (top.parentElement && top.parentElement !== ed && !/^LI$/.test(top.parentElement.tagName) && /^(P|H[1-6]|SPAN|B|STRONG|I|EM|U|FONT|A)$/.test(top.parentElement.tagName)) top = top.parentElement;
+    top.after(f); if (!h.textContent.trim() && !$('img', h)) h.remove();
   });
 }
 function prepFigs(ed) {
-  liftFigs(ed);
+  liftFigs(ed); mergeSplitLists(ed);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
@@ -69,11 +71,12 @@ function insertBlock(html, ed = CUR, ref) {
   if (!top) { let n = getSelection().anchorNode; if (n && ed.contains(n) && n !== ed) { while (n.parentNode !== ed) n = n.parentNode; top = n; } }
   // 游標在清單中間時，把清單從這一項拆開，圖片才能放在兩項之間，編號會接續
   const li = !ref && top?.nodeType === 1 && /^(OL|UL)$/.test(top.tagName) && caretEl()?.closest('li');
-  if (li && li.parentElement === top && li.nextElementSibling) {
-    const rest = document.createElement(top.tagName); if (top.tagName === 'OL') rest.start = top.start + [...top.children].indexOf(li) + 1;
-    while (li.nextElementSibling) rest.append(li.nextElementSibling); top.after(rest);
-  }
   const box = document.createElement('div'); box.innerHTML = html; const nodes = [...box.childNodes];
+  if (li && top.contains(li)) {
+    li.append(...nodes); prepFigs(ed); hydrate(ed);
+    const r = document.createRange(), sel = getSelection(); r.setStartBefore(nodes[0]); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+    edChanged(ed); return nodes;
+  }
   if (top) { top.after(...nodes); if (top.nodeType === 1 && top.tagName === 'P' && !top.textContent && !$('img', top)) top.remove(); } else ed.append(...nodes);
   const last = nodes[nodes.length - 1];
   if (!last.nextElementSibling) last.after(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
@@ -198,6 +201,20 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); const f = FIG; selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); edChanged(ed);
 });
 addEventListener('resize', () => { if (FIG) selectFig(FIG); });
+/* 清單：有圖片的那一項按 Enter，直接開下一項（圖片留在原本那一項）；Tab 縮排、Shift+Tab 退回 */
+document.addEventListener('keydown', e => {
+  if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !['Enter', 'Tab'].includes(e.key)) return;
+  const ed = e.target.closest?.('.rich'); if (!ed || e.target.closest('figcaption')) return;
+  const sel = getSelection(); if (!sel.rangeCount) return; const li = caretEl()?.closest('li'); if (!li || !ed.contains(li)) return;
+  if (e.key === 'Tab') { e.preventDefault(); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); return edChanged(ed); }
+  if (e.shiftKey || !$(':scope>figure', li)) return;
+  const r = sel.getRangeAt(0); if (!r.collapsed) return;
+  const after = document.createRange(); after.setStart(r.endContainer, r.endOffset); after.setEndAfter(li.lastChild);
+  const rest = after.cloneContents(); $$('figure', rest).forEach(f => f.remove());
+  if (rest.textContent.trim()) return;
+  e.preventDefault(); const n = document.createElement('li'); n.innerHTML = '<br>'; li.after(n);
+  const c = document.createRange(); c.setStart(n, 0); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); edChanged(ed);
+});
 /* 鍵盤：選到拉把後用左右鍵，每次 5% */
 document.addEventListener('keydown', e => {
   if (!e.target.classList?.contains('figgrip') || !FIG || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
