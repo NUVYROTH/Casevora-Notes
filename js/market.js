@@ -67,7 +67,7 @@ Object.assign(ACT, {
   async termGrpDel(b) { const G = termGroups(), g = +b.dataset.g; if (G[g].items.length && !await confirmDlg(`刪除「${G[g].n}」分類？`, `裡面的 ${G[g].items.length} 個術語會一起刪除，已經寫進筆記的字不受影響。`, '刪除分類')) return; G.splice(g, 1); await saveTerms(G); },
   async termReset() { if (!await confirmDlg('還原成預設術語？', '你自己加的術語和分類會被換掉。', '還原')) return; CFG.terms = TERM_DEF_STR; await saveCfg(); const s = $('#termSet'); if (s) s.outerHTML = termsSetHTML(); },
   async market() {
-    const { v, data } = await dialog({ title: '套用行情範本', body: `<label>這場直播有哪些商品（用頓號分開）<input name="a" value="${esc(CFG.assets)}"></label><p class="muted">每個商品會建立「複盤、做多、做空」三段，加在現有內容後面。</p>`, buttons: [['ok', '套用範本', 'pri']] });
+    const { v, data } = await dialog({ title: '套用行情範本', body: `<label>這場直播有哪些商品（用頓號分開）<input name="a" value="${esc(CFG.assets)}"></label><p class="muted">照你打的順序，每個商品建立「複盤、做多、做空」三段，加在現有內容後面。下次會記得這次打的商品。</p><p class="muted small">之後想再加一個商品：在筆記裡按工具列「標題」，打商品名稱再按 Enter，下面就會自動跳出這三段。</p>`, buttons: [['ok', '套用範本', 'pri']] });
     const a = splitList(data.a); if (v !== 'ok' || !a.length) return;
     if (CFG.assets !== a.join('、')) { CFG.assets = a.join('、'); await saveCfg(); }
     const ed = $('.rich[data-path="f.points"]'); if (isBlankHTML(readRich(ed))) ed.innerHTML = '';
@@ -89,4 +89,20 @@ document.addEventListener('focusin', e => {
   const t = tradeOf(i), all = noteLevels(), L = all.filter(l => l.asset === t.asset), seen = new Set(), opt = [];
   for (const l of L.length ? L : all) for (const p of [l.hi, l.lo]) { const s = plain(p); if (!seen.has(s)) { seen.add(s); opt.push(`<option value="${s}">${esc(l.text.slice(0, 30))}</option>`); } }
   let dl = $('#dlLevels'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlLevels'; $('#main').append(dl); } dl.innerHTML = opt.join(''); i.setAttribute('list', 'dlLevels');
+});
+
+/* 在直播重點用「標題」打商品名稱按 Enter：下面自動跳出 複盤、做多、做空 */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  const ed = e.target.closest?.('.rich[data-path="f.points"]'); if (!ed) return;
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  let h = sel.anchorNode; while (h && h !== ed && !(h.nodeType === 1 && h.tagName === 'H2')) h = h.parentNode;
+  if (!h || h === ed || h.parentNode !== ed) return;
+  const name = h.textContent.trim(); if (!name || name.length > 20) return;
+  const nx = h.nextElementSibling; if (nx && nx.tagName === 'H3') return; // 已經有分段
+  e.preventDefault();
+  if (!h.querySelector('span[style]')) h.innerHTML = `<span style="background-color:${Y}">${esc(name)}</span>`;
+  h.insertAdjacentHTML('afterend', ['複盤', '做多', '做空'].map(x => `<h3><span style="background-color:${C}">${x}</span></h3><ol><li><br></li></ol>`).join(''));
+  prepFigs(ed); edChanged(ed); drawAside(); caretIn(h.nextElementSibling.nextElementSibling.querySelector('li'));
+  if (!splitList(CFG.assets).includes(name)) toast(`已加上「${name}」的複盤、做多、做空`);
 });

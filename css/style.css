@@ -298,3 +298,14 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 
 /* 有常用按鈕的欄位：只用按鈕選，不另外顯示文字框 */
 .chipval{display:none!important}
+
+/* 快速開單 */
+.quickbtn{border-color:var(--ticket);color:var(--ink)}
+.qk{display:grid;gap:12px}.qk .lab{font-weight:700;color:var(--ink);min-width:4.5em}
+.qrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qrow select{width:auto}
+.qother{width:9em!important;min-height:36px!important;padding:4px 10px!important}
+.qprice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.qprice label,.qnote{display:grid;gap:4px;font-weight:700;color:var(--ink)}
+.qrr{margin:-4px 0 0;font-weight:700}.qrr.bad{color:#c8372d}
+.qshot{border:2px dashed var(--line);border-radius:14px;padding:12px;cursor:pointer;outline:none}.qshot:focus{border-color:var(--brand);background:var(--tint)}
+.qthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.qthumbs:empty{display:none}.qthumbs img{height:84px;border-radius:8px;border:2px solid var(--line)}
+@media(max-width:600px){.qprice{grid-template-columns:1fr}}
