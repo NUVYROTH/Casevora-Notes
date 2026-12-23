@@ -326,3 +326,6 @@ Object.assign(ACT, {
     inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); box.innerHTML = speakerChips(t);
   }
 });
+
+/* Ctrl+S（Mac 是 ⌘+S）：存這篇筆記，不會跳出瀏覽器的「另存網頁」 */
+document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return; e.preventDefault(); if (V && $('#saveState')) ACT.saveNow(); else toast('這一頁沒有要存的東西'); });
