@@ -1,6 +1,6 @@
 /* 啟動、選單與頁面切換 */
 'use strict';
-const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄'], ['stats', '📊', '統計分析']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
+const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
 const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} title="${t}"><span aria-hidden="true">${i}</span><b>${t}</b></a>`;

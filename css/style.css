@@ -312,3 +312,18 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .crop{width:fit-content;justify-self:start;align-self:start}
 
 .cutbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--brand-soft);border:2px solid var(--brand);border-radius:12px;padding:6px 10px;margin-bottom:8px;position:sticky;top:120px;z-index:12}.cutbar span{font-weight:700;color:var(--ink);margin-right:auto}.cutbar .btn{min-height:34px;padding:4px 12px}
+
+/* 篩選區、筆數、分組標題、勾選列：放在實心底色上，背景圖再花也看得清楚 */
+.filters,.pickbar{background:rgba(255,255,255,.96);border:2px solid var(--line);border-radius:12px;padding:8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.filters summary{color:var(--ink);font-weight:700}
+.fbar .link,.pickbar .link{color:var(--ink)}
+.cnt,#rows h3.grp,h2.grp{display:inline-block;background:rgba(255,255,255,.96);color:var(--ink);border-radius:999px;padding:3px 12px;border:1px solid var(--line)}
+.cnt{font-size:.9rem}
+.ymd{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}.ymd select{width:auto}.ymdl{color:var(--ink);font-weight:600;font-size:.92rem}
+.pickbar{display:grid;gap:8px;margin:0 0 12px}.pkrow,.pkbtns,.pkym{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pkym{padding:2px 8px;border-left:2px solid var(--line)}.pkym select{width:auto}
+.pkn{color:var(--ink);font-size:.92rem;margin-left:auto}
+.btn.sm{padding:5px 12px;font-size:.9rem}
+.pickbar .btn[disabled],.pickbar .link[disabled]{opacity:.45;cursor:not-allowed}
+.row{position:relative}.row .pk{display:flex;align-items:center;padding:0 0 0 12px;cursor:pointer}.row .pk input{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
+.row.picked{background:rgba(255,236,180,.45)}

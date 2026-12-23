@@ -3,7 +3,7 @@
 const FLT = {};
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
-const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '統計分析', '資料與備份'].includes(t) ? importantBar() : '');
+const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
 const newBtn = m => `<a class="btn pri m-${m}" href="#/${m}/new">＋ 新增${MODULES[m].unit}</a>`;
 function backupNote() {
   if (!REC.size) return ''; const d = CFG.lastBackup ? Math.floor((Date.now() - CFG.lastBackup) / 864e5) : -1;
@@ -23,19 +23,20 @@ const PAGES = {
     ${todos.length ? `<section class="panel"><h2>直播待執行事項（${todos.length}）</h2><ul class="mini">${todos.slice(0, 8).map(([r, t]) => `<li><a href="#/live/${r.id}"><span class="t">☐ ${esc(t.t)}</span><span class="muted">${esc(titleOf(r))}</span></a></li>`).join('')}</ul></section>` : ''}`;
   },
   list(m, qs) {
-    const M = MODULES[m], f = FLT[m] || (FLT[m] = { q: '', cat: '', tag: '', from: '', to: '', st: '', unit: '', owner: '', sort: 'event', dir: 'desc', grp: '' });
-    if (qs.has('st')) { Object.assign(f, { q: '', cat: '', tag: '', from: '', to: '', unit: '', owner: '', st: qs.get('st') }); }
+    const M = MODULES[m], f = FLT[m] || (FLT[m] = { q: '', cat: '', tag: '', y: '', mo: '', d: '', st: '', unit: '', owner: '', sort: 'event', dir: 'desc', grp: '' });
+    if (qs.has('st')) { Object.assign(f, { q: '', cat: '', tag: '', y: '', mo: '', d: '', unit: '', owner: '', st: qs.get('st') }); }
     const all = live(m), opt = (vals, cur, any) => `<option value="">${any}</option>` + [...new Set([...vals, ...(cur ? [cur] : [])].filter(Boolean))].map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const uniq = k => all.map(r => r.f[k]), n = s => s === '逾期' ? all.filter(isOverdue).length : s === '未結案' ? all.filter(r => r.f.status !== '已結案').length : all.filter(r => r.f.status === s).length;
-    return head(M.icon, M.name, `<button type="button" class="btn" data-act="statExport" data-m="${m}">⬇ 匯出</button>` + (m === 'ticket' ? '<button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>' : '') + newBtn(m)) + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
-    <details class="filters" ${innerWidth > 900 || f.cat || f.tag || f.from || f.to || f.unit || f.owner ? 'open' : ''}><summary>篩選與排序</summary><div class="fbar"><input data-f="q" type="search" value="${esc(f.q)}" placeholder="${m === 'ticket' ? '交易編號、商品或關鍵字' : '關鍵字'}" aria-label="關鍵字"><select data-f="cat" aria-label="分類">${opt([...CFG.cats[m], ...uniq('cat')], f.cat, m === 'ticket' ? '所有類別' : '所有分類')}</select>
+    return head(M.icon, M.name, (m === 'ticket' ? '<button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>' : '') + newBtn(m)) + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
+    <details class="filters" ${innerWidth > 900 || f.cat || f.tag || f.y || f.mo || f.d || f.unit || f.owner ? 'open' : ''}><summary>篩選與排序</summary><div class="fbar"><input data-f="q" type="search" value="${esc(f.q)}" placeholder="${m === 'ticket' ? '交易編號、商品或關鍵字' : '關鍵字'}" aria-label="關鍵字"><select data-f="cat" aria-label="分類">${opt([...CFG.cats[m], ...uniq('cat')], f.cat, m === 'ticket' ? '所有類別' : '所有分類')}</select>
     ${m === 'ticket' ? `<select data-f="unit" aria-label="商品">${opt(uniq('item'), f.unit, '所有商品')}</select><select data-f="owner" aria-label="結果">${opt([...RESULTS, ...uniq('result')], f.owner, '所有結果')}</select>` : ''}<select data-f="tag" aria-label="標籤">${opt(all.flatMap(r => r.tags), f.tag, '所有標籤')}</select>
-    <label>${M.dateLabel} <input data-f="from" type="date" value="${f.from}" aria-label="開始日期"></label><label>到 <input data-f="to" type="date" value="${f.to}" aria-label="結束日期"></label>
-    <select data-f="grp" aria-label="分組"><option value="">不分組</option>${Object.entries(GRP).map(([k, g]) => `<option value="${k}" ${f.grp === k ? 'selected' : ''}>${g[0]}分組</option>`).join('')}</select><select data-f="sort" aria-label="排序">${[['event', '依' + M.dateLabel], ['createdAt', '依新增日期'], ['updatedAt', '依修改日期']].map(o => `<option value="${o[0]}" ${o[0] === f.sort ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><select data-f="dir" aria-label="排序方向"><option value="desc" ${f.dir === 'desc' ? 'selected' : ''}>新的在前</option><option value="asc" ${f.dir === 'asc' ? 'selected' : ''}>舊的在前</option></select><button class="link" data-act="clearF">清除條件</button></div></details><div id="rows">${rowsHTML(m)}</div></div>`;
+    ${ymdSelects(f, 'f', M.dateLabel, yearList(all))}
+    <select data-f="grp" aria-label="分組"><option value="">不分組</option>${Object.entries(GRP).map(([k, g]) => `<option value="${k}" ${f.grp === k ? 'selected' : ''}>${g[0]}分組</option>`).join('')}</select><select data-f="sort" aria-label="排序">${[['event', '依' + M.dateLabel], ['createdAt', '依新增日期'], ['updatedAt', '依修改日期']].map(o => `<option value="${o[0]}" ${o[0] === f.sort ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><select data-f="dir" aria-label="排序方向"><option value="desc" ${f.dir === 'desc' ? 'selected' : ''}>新的在前</option><option value="asc" ${f.dir === 'asc' ? 'selected' : ''}>舊的在前</option></select><button class="link" data-act="clearF">清除條件</button></div></details>${pickBar(m)}<div id="rows">${rowsHTML(m)}</div></div>`;
   },
   search(_, qs) {
-    const q = (qs.get('q') || '').trim(), hit = q ? live().filter(r => matches(r, q)).sort((a, b) => b.updatedAt - a.updatedAt) : [];
-    return head('🔍', '搜尋結果') + (q ? `<p class="muted">「${esc(q)}」找到 ${hit.length} 筆。${hit.length ? '' : '換個關鍵字，或減少字數再試。'}</p>` + Object.keys(MODULES).map(m => { const h = hit.filter(r => r.type === m); return h.length ? `<h2 class="grp">${MODULES[m].icon} ${MODULES[m].name}（${h.length}）</h2><ul class="rows m-${m}">${h.map(r => rowHTML(r, q)).join('')}</ul>` : ''; }).join('') : '<p class="muted">在上方輸入關鍵字，可以同時搜尋三個模組。多個關鍵字用空格分開。</p>');
+    const q = (qs.get('q') || '').trim(), S = SFLT, any = q || S.y || S.mo || S.d, hit = any ? live().filter(r => (!q || matches(r, q)) && ymdHit(dateOf(r), S)).sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || b.updatedAt - a.updatedAt) : [];
+    const when = [S.y && S.y + ' 年', S.mo && +S.mo + ' 月', S.d && +S.d + ' 日'].filter(Boolean).join('');
+    return head('🔍', '搜尋結果') + `<div class="filters sdate"><div class="fbar"><input data-sq type="search" value="${esc(q)}" placeholder="關鍵字（可以不填）" aria-label="搜尋關鍵字">${ymdSelects(S, 'sf', '日期', yearList())}<button class="btn" data-act="sGo">搜尋</button>${S.y || S.mo || S.d ? '<button class="link" data-act="sClear">清除日期</button>' : ''}</div></div>` + (hit.length ? pickBar() : '') + (any ? `<p class="muted cnt">${q ? `「${esc(q)}」` : ''}${when ? (q ? '，' : '') + when : ''}找到 ${hit.length} 筆。${hit.length ? '' : '換個關鍵字或日期再試。'}</p>` + Object.keys(MODULES).map(m => { const h = hit.filter(r => r.type === m); return h.length ? `<h2 class="grp">${MODULES[m].icon} ${MODULES[m].name}（${h.length}）</h2><ul class="rows m-${m}">${h.map(r => rowHTML(r, q)).join('')}</ul>` : ''; }).join('') : '<p class="muted cnt">輸入關鍵字，或選年、月、日，可以同時搜尋三種筆記。多個關鍵字用空格分開。</p>');
   },
   async data() {
     const est = await navigator.storage?.estimate?.().catch(() => null), kept = await navigator.storage?.persisted?.().catch(() => false);
@@ -65,10 +66,17 @@ const PAGES = {
     return head('❓', '使用說明') + helpPage();
   }
 };
+/* 年、月、日三個下拉選單；月和日可以單獨選（例如每年的 12 月） */
+const SFLT = { y: '', mo: '', d: '' };
+function ymdSelects(f, attr, label, years) {
+  const o = (v, cur, t) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
+  return `<span class="ymd" role="group" aria-label="${esc(label)}"><span class="ymdl">${esc(label)}</span><select data-${attr}="y" aria-label="年">${o('', f.y, '所有年份')}${years.map(y => o(y, f.y, y + ' 年')).join('')}</select><select data-${attr}="mo" aria-label="月">${o('', f.mo, '所有月份')}${Array.from({ length: 12 }, (_, i) => { const v = String(i + 1).padStart(2, '0'); return o(v, f.mo, (i + 1) + ' 月'); }).join('')}</select><select data-${attr}="d" aria-label="日">${o('', f.d, '所有日期')}${Array.from({ length: 31 }, (_, i) => { const v = String(i + 1).padStart(2, '0'); return o(v, f.d, (i + 1) + ' 日'); }).join('')}</select></span>`;
+}
+const ymdHit = (ds, f) => { ds = ds || ''; return (!f.y || ds.slice(0, 4) === f.y) && (!f.mo || ds.slice(5, 7) === f.mo) && (!f.d || ds.slice(8, 10) === f.d); };
 function filterRows(m) {
   const f = FLT[m], M = MODULES[m], key = r => f.sort === 'event' ? (r.f[M.dateKey] || '') : r[f.sort];
   return live(m).filter(r => (!f.st || (f.st === '逾期' ? isOverdue(r) : f.st === '未結案' ? r.f.status !== '已結案' : r.f.status === f.st)) && (!f.cat || r.f.cat === f.cat) && (!f.unit || r.f.item === f.unit) && (!f.owner || r.f.result === f.owner) && (!f.tag || r.tags.includes(f.tag))
-    && (!f.from || (r.f[M.dateKey] || '') >= f.from) && (!f.to || (r.f[M.dateKey] && r.f[M.dateKey] <= f.to)) && (!f.q.trim() || matches(r, f.q)))
+    && ymdHit(r.f[M.dateKey], f) && (!f.q.trim() || matches(r, f.q)))
     .sort((a, b) => { const x = key(a), y = key(b), c = x < y ? -1 : x > y ? 1 : a.createdAt - b.createdAt; return f.dir === 'asc' ? c : -c; });
 }
 function rowsHTML(m) {
@@ -77,7 +85,7 @@ function rowsHTML(m) {
 }
 function rowHTML(r, q) {
   const M = MODULES[r.type], bits = [showDate(r.f[M.dateKey]), r.f.cat, ...M.metaKeys.map(k => r.f[k])].filter(Boolean);
-  return `<li class="row"><a href="#/${r.type}/${r.id}"><span class="t">${r.type === 'ticket' ? `<span class="no">${hl(r.f.no, q)}</span>` : ''}${hl(titleOf(r), q)}</span><span class="bd">${badge(r)}</span><span class="meta">${bits.map(b => `<span>${hl(b, q)}</span>`).join('')}${r.type === 'ticket' && dueOf(r) ? `<span class="${isOverdue(r) ? 'late' : ''}">期限 ${showDate(dueOf(r))}</span>` : ''}</span>${q ? `<span class="snip">${snippet(r, q)}</span>` : ''}${r.tags.length ? `<span class="tags">${r.tags.map(t => `<span class="tag">${hl(t, q)}</span>`).join('')}</span>` : ''}</a><button class="link" data-act="rowDel" data-id="${r.id}" aria-label="刪除 ${esc(titleOf(r))}">刪除</button></li>`;
+  return `<li class="row${PICK.has(r.id) ? ' picked' : ''}">${pickBox(r)}<a href="#/${r.type}/${r.id}"><span class="t">${r.type === 'ticket' ? `<span class="no">${hl(r.f.no, q)}</span>` : ''}${hl(titleOf(r), q)}</span><span class="bd">${badge(r)}</span><span class="meta">${bits.map(b => `<span>${hl(b, q)}</span>`).join('')}${r.type === 'ticket' && dueOf(r) ? `<span class="${isOverdue(r) ? 'late' : ''}">期限 ${showDate(dueOf(r))}</span>` : ''}</span>${q ? `<span class="snip">${snippet(r, q)}</span>` : ''}${r.tags.length ? `<span class="tags">${r.tags.map(t => `<span class="tag">${hl(t, q)}</span>`).join('')}</span>` : ''}</a><button class="link" data-act="rowDel" data-id="${r.id}" aria-label="刪除 ${esc(titleOf(r))}">刪除</button></li>`;
 }
 function hl(s, q) { s = String(s || ''); const w = (q || '').trim().split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!w.length) return esc(s); return s.split(new RegExp(`(${w.join('|')})`, 'gi')).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join(''); }
 function snippet(r, q) { const t = searchText(r).replace(/\n/g, '　'), i = t.toLowerCase().indexOf(q.trim().toLowerCase().split(/\s+/)[0]); const a = Math.max(0, i - 24); return (a ? '…' : '') + hl(t.slice(a, i + 70), q) + (t.length > i + 70 ? '…' : ''); }
@@ -89,14 +97,18 @@ Object.assign(ACT, {
   chip(b) { const m = $('#lst').dataset.m; FLT[m].st = b.dataset.v; $$('.chips button').forEach(x => x.classList.toggle('on', x === b)); $('#rows').innerHTML = rowsHTML(m); },
   clearF() { const m = $('#lst').dataset.m; delete FLT[m]; location.hash.includes('?') ? location.hash = '#/' + m : route(); },
   rowDel: b => trashRecord(b.dataset.id),
+  sGo() { const q = $('[data-sq]')?.value.trim() || ''; location.hash = '#/search' + (q ? '?q=' + encodeURIComponent(q) : ''); if (location.hash === shown) route(); },
+  sClear() { Object.assign(SFLT, { y: '', mo: '', d: '' }); route(); },
   async untrash(b) { const r = clone(REC.get(b.dataset.id)); delete r.deletedAt; await saveRecord(r); toast('已還原'); route(); },
   async kill(b) { if (await confirmDlg('永久刪除？', `「${titleOf(REC.get(b.dataset.id))}」刪除後無法復原。`, '永久刪除')) { await purge([b.dataset.id]); route(); } },
   async emptyTrash() { const ids = [...REC.values()].filter(r => r.deletedAt).map(r => r.id); if (await confirmDlg('清空回收桶？', `${ids.length} 筆紀錄會永久刪除，無法復原。`, '全部永久刪除')) { await purge(ids); route(); } },
   async catAdd(b) { if (await newCategory(b.dataset.m)) route(); },
   async catDel(b) { CFG.cats[b.dataset.m] = CFG.cats[b.dataset.m].filter(c => c !== b.dataset.c); await saveCfg(); route(); }
 });
-const onFilter = e => { const k = e.target.dataset.f; if (!k) return; const m = $('#lst').dataset.m; FLT[m][k] = e.target.value; $('#rows').innerHTML = rowsHTML(m); };
+const onFilter = e => { const k = e.target.dataset.f; if (!k || !$('#lst')) return; const m = $('#lst').dataset.m; FLT[m][k] = e.target.value; $('#rows').innerHTML = rowsHTML(m); };
 document.addEventListener('input', onFilter);
+document.addEventListener('change', e => { const k = e.target.dataset?.sf; if (!k) return; SFLT[k] = e.target.value; const q = $('[data-sq]')?.value.trim() || ''; location.hash = '#/search' + (q ? '?q=' + encodeURIComponent(q) : ''); if (location.hash === shown) route(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && 'sq' in e.target.dataset) ACT.sGo(); });
 document.addEventListener('change', async e => { const k = e.target.dataset.cfg; if (!k) return; let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim(); if (k === 'aiUrl' && v && !/^https:\/\/|^http:\/\/localhost[:/]/.test(v)) return toast('後端網址要用 https:// 開頭', 'bad'); if (k === 'aiUrl' && isChatSite(v)) { e.target.value = ''; CFG.aiUrl = ''; await saveCfg(); return toast('這裡不能填 ChatGPT 或 Claude 的網址。直接用「AI 整理」裡的「複製」就可以。', 'bad'); } CFG[k] = v; await saveCfg(); applyLook(); toast('設定已保存'); });
 
 /* 設定 → 外觀 → 背景圖片（只存在這台裝置，不進備份檔） */

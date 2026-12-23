@@ -32,8 +32,8 @@ const saveStep = n => gStep(n, '存檔', gC(gR(`<span class="gx-s" style="flex:1
 const pasteStep = (n, title, where) => gStep(n, title, gC(gR(`${gB('＋ 上傳檔案', { n: 1 })}`) + gDash('📋 點一下這裡，再按 Ctrl+V 貼上') + gR(`${gN(2)}<span class="gx-ph"></span><span class="gx-ph b"></span>`)),
   `<p>按「＋ 上傳檔案」${gN(1)}選圖片，可以一次選好幾張，也可以把圖片拖進來。</p><p>💻 截圖後，<b>先點一下${where}那一格</b>，再按 <b>Ctrl+V</b> 就貼進來${gN(2)}。點圖片可以放大看。</p>`);
 
-const grpStep = (n, m) => gStep(n, '依年、月、週分組，匯出', gC(gR(`${gIn('不分組 ▾')}${gIn('依月分組 ▾', 1)}${gN(1)}`) + gR(`<b class="gx-s" style="color:var(--ink)">📅 2026 年 12 月（5）</b>`) + gR(`${gB('⬇ 匯出', { hl: 1, n: 2 })}${gB('＋ 新增' + m, { dk: 1 })}`)),
-  `<p>展開「篩選與排序」，「分組」選<b>依年、依月或依週</b>${gN(1)}，清單會照日期分成一段一段，每段標題寫幾筆。</p><p>按右上角「⬇ 匯出」${gN(2)}可以選期間、要哪幾種、依年／月／週分類、要不要含內文，下載 <b>Excel</b> 或備份檔。詳細看「統計分析」的說明。</p>`);
+const grpStep = (n, m) => gStep(n, '分組，打勾匯出 Word／PDF', gC(gR(`${gIn('不分組 ▾')}${gIn('依月分組 ▾', 1)}${gN(1)}`) + gR(`${gB('全部選', { n: 2 })}${gB('全不選')}${gIn('2026 年 ▾')}${gIn('12 月 ▾', 1)}${gB('勾選這段', { dk: 1, n: 3 })}`) + gR(`<span class="gx-ck">✓</span><span class="gx-s" style="flex:1"><b>12/23 ${m}</b></span>${gN(4)}`) + gR(`${gB('📄 匯出 Word', { hl: 1, n: 5 })}${gB('📕 匯出 PDF', { hl: 1 })}`)),
+  `<p>展開「篩選與排序」，「分組」選<b>依年、依月或依週</b>${gN(1)}，清單會照日期分成一段一段。</p><p>要匯出時，先勾選：按「全部選」${gN(2)}勾畫面上全部，「全不選」全部取消；想整段匯出，選年份和月份（月份選「全年」就是那一年全部月份），按「勾選這段」${gN(3)}；也可以在每一筆前面的方框${gN(4)}自己打勾。</p><p>勾好後按「📄 匯出 Word」或「📕 匯出 PDF」${gN(5)}，會下載一個檔案，每筆從新的一頁開始，圖片也會放進去。要 Excel 或備份檔，按旁邊的「Excel／備份檔」。</p>`);
 const imgStep = n => gStep(n, '調整筆記裡的圖片', gC(gR(`${gB('小')}${gB('中')}${gB('大', { hl: 1 })}${gB('滿版')}${gB('✂️ 裁切', { hl: 1, n: 3 })}${gB('剪下', { hl: 1, n: 4 })}${gB('刪除', { rd: 1 })}${gN(1)}`) + gR(`<span class="gx-ph" style="flex:1;height:46px;position:relative"><span style="position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 0 0 2px var(--gold)"></span></span>${gN(2)}<span class="gx-s">65%</span>`)),
   `<p>點一下筆記裡的圖片，上面會出現工具列${gN(1)}：小、中、大、滿版、靠左／置中／靠右、上移下移、放大看、替換、刪除。</p><p>想要剛好的大小，<b>按住圖片右下角的圓點${gN(2)}往左右拖</b>，旁邊會顯示目前幾 %，放開就存好（每 5% 一格，最小 10%）。也可以點一下圓點，再按鍵盤的左右鍵調整。</p><p>圖片太大、只要其中一塊時，按「✂️ 裁切」${gN(3)}，在跳出來的圖上<b>拉一個框框住要的地方</b>（框可以搬、四個角可以拉），按「裁切」就只留框裡的部分。</p><p>要把圖片搬到別的地方：按「剪下」${gN(4)}（或選到圖片按 <b>Ctrl+X</b>），點到要放的位置再按 <b>Ctrl+V</b>（或按上方提示列的「貼到游標位置」），大小和說明都會保留；改變主意按「放回原處」。也可以直接把圖片拖過去。</p><p class="muted small">選到圖片時按 Delete 或 Backspace 也能刪除；刪掉後工具列會自動收起。</p>`);
 
@@ -51,8 +51,8 @@ const GUIDES = {
   list_live: { t: '直播重點清單使用說明', steps: () => [
     gStep(1, '新增直播筆記', gC(gR(`<b style="flex:1">直播重點</b>${gB('＋ 新增直播筆記', { dk: 1, hl: 1, n: 1 })}`)),
       `<p>每看完一場直播，按「＋ 新增直播筆記」${gN(1)}。分類預設是「<b>復盤＋今日規劃</b>」，日期預設今天。</p>`),
-    gStep(2, '搜尋、篩選', gC(gR(gIn('🔍 搜尋標題、內文', 1) + gN(1)) + gR(`${gIn('分類 ▾')}${gIn('日期')}${gN(2)}`)),
-      `<p>搜尋框${gN(1)}可以找標題和內文；展開篩選${gN(2)}可以只看某個分類或某段日期。</p>`),
+    gStep(2, '搜尋、篩選', gC(gR(gIn('🔍 搜尋標題、內文', 1) + gN(1)) + gR(`${gIn('分類 ▾')}${gIn('2026 年 ▾')}${gIn('12 月 ▾')}${gIn('23 日 ▾')}${gN(2)}`)),
+      `<p>搜尋框${gN(1)}可以找標題和內文；展開篩選${gN(2)}可以只看某個分類，或<b>依序選年、月、日</b>（例：只選 2026 年就是那一年全部；選 12 月、不選年份，就是每一年的 12 月）。</p>`),
     gStep(3, '打開一篇', gC(gR(`<span class="gx-s" style="flex:1"><b>12/23 黃金復盤</b></span>${gN(1)}`)),
       `<p>點標題${gN(1)}打開。進去後上方可以切換「編輯」和「閱讀」。</p>`),
     grpStep(4, '直播筆記')
@@ -61,7 +61,7 @@ const GUIDES = {
     gStep(1, '新增上課筆記', gC(gR(`<b style="flex:1">上課重點</b>${gB('＋ 新增上課筆記', { dk: 1, hl: 1, n: 1 })}`)),
       `<p>每上完一堂課，按「＋ 新增上課筆記」${gN(1)}，填課程名稱和日期。</p>`),
     gStep(2, '搜尋、篩選、打開', gC(gR(gIn('🔍 搜尋', 1) + gN(1)) + gR(`<span class="gx-s" style="flex:1"><b>SMC 基礎第 3 堂</b></span>${gN(2)}`)),
-      `<p>搜尋框${gN(1)}可以找標題和內文，篩選可以選分類和日期；點標題${gN(2)}打開。</p>`),
+      `<p>搜尋框${gN(1)}可以找標題和內文，篩選可以選分類，也可以依序選<b>年、月、日</b>；點標題${gN(2)}打開。</p>`),
     grpStep(3, '上課筆記')
   ] },
   list_ticket: { t: '開單紀錄使用說明', steps: () => [
@@ -155,7 +155,9 @@ const GUIDES = {
   ] },
   search: { t: '搜尋使用說明', steps: () => [
     gStep(1, '全文搜尋', gC(gR(`${gIn('FVG', 1)}${gB('搜尋', { dk: 1, n: 1 })}`) + gR(`<span class="gx-s" style="flex:1">📺 12/23 黃金復盤</span>${gN(2)}`)),
-      `<p>在最上面的搜尋框打字，按「搜尋」${gN(1)}，會同時找三種筆記的標題、內文、分類和標籤；點標題${gN(2)}打開。</p>`)
+      `<p>在最上面的搜尋框打字，按「搜尋」${gN(1)}，會同時找三種筆記的標題、內文、分類和標籤；點標題${gN(2)}打開。</p>`),
+    gStep(2, '選幾月幾日', gC(gR(`${gIn('2026 年 ▾')}${gIn('12 月 ▾', 1)}${gIn('23 日 ▾')}${gN(1)}`) + gR(`${gB('全部選')}${gB('📄 匯出 Word', { hl: 1, n: 2 })}${gB('📕 匯出 PDF')}`)),
+      `<p>搜尋結果頁上方可以<b>選年、月、日</b>${gN(1)}，關鍵字可以不填：例如選 12 月 23 日，就列出那一天所有的筆記。</p><p>找到的紀錄一樣可以打勾，匯出 Word 或 PDF${gN(2)}。</p>`)
   ] }
 };
 const GUIDE_KEY = 'casevoraNotes_guide_';
@@ -169,4 +171,4 @@ document.addEventListener('toggle', e => { const k = e.target.dataset?.guide; if
 Object.assign(ACT, { openGuide() { const d = $('details.gdet'); if (!d) return; d.open = true; $('#guideCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 /* 使用說明頁：注意事項＋全部說明 */
 const helpPage = () => `<section class="panel"><h2>注意事項</h2><ul class="nlist">${NOTES().map(x => `<li>${x}</li>`).join('')}</ul></section>`
-  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'stats', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');
+  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');

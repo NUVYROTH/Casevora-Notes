@@ -120,7 +120,7 @@ function statsPage() {
     <details class="sttbl"><summary>看數字表格</summary><div class="tscroll"><table><thead><tr><th>期間</th><th>直播</th><th>上課</th><th>交易單</th><th>已出場</th><th>勝率</th><th>損益</th></tr></thead><tbody>${B.map((b, i) => { const k = calc(cur.filter(r => inR(r, b.a, b.b))); return `<tr><td>${esc(b.l)}</td><td>${k.live}</td><td>${k.cls}</td><td>${k.t}</td><td>${k.done}</td><td>${k.rate === null ? '—' : Math.round(k.rate) + '%'}</td><td>${bPnl[i] === null ? '—' : (bPnl[i] > 0 ? '+' : '') + stN(bPnl[i])}</td></tr>`; }).join('')}</tbody></table></div></details></section>`
     + `<section class="panel"><h2>📅 ${{ y: '依月份', m: '依週', w: '依日期' }[STV.mode]}分組的紀錄（${cur.length}）</h2>${cur.length ? groups.filter(g => g.L.length).map((g, i) => `<details class="stgrp" ${i < 2 ? 'open' : ''}><summary><b>${esc(g.l)}</b><span class="muted">📺 ${g.L.filter(r => r.type === 'live').length}　🎓 ${g.L.filter(r => r.type === 'class').length}　📋 ${g.L.filter(r => r.type === 'ticket').length}</span></summary><ul class="mini">${g.L.map(recLi).join('')}</ul></details>`).join('') : '<p class="muted">這段期間沒有紀錄。按 ◀ 看上一期，或換成「年度」。</p>'}</section>`;
 }
-PAGES.stats = statsPage;
+/* 統計分析頁已拿掉（CC 不需要）；這個檔案保留匯出 Excel 用的工具 */
 const reStats = () => { if ((location.hash.slice(2).split('?')[0] || '') === 'stats') { $('#main').innerHTML = statsPage() + guideBox('stats'); } };
 function stStep(dir) {
   const v = STV;
@@ -232,11 +232,11 @@ function xlsxBlob(sheets) {
 }
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-function zipStore(files) {
+function zipStore(files, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
   const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
   const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
   for (const [name, text] of files) {
-    const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    const nm = enc.encode(name), data = typeof text === 'string' ? enc.encode(text) : text, crc = crc32(data), h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
     parts.push(new Uint8Array(h.buffer), nm, data);
     const c = new DataView(new ArrayBuffer(46));
@@ -245,7 +245,7 @@ function zipStore(files) {
   }
   const csz = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
-  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type });
 }
 
 /* 清單頁：依年、月、週分組 */
