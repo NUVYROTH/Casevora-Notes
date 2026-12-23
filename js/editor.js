@@ -162,16 +162,31 @@ document.addEventListener('click', async e => {
 /* 貼上與拖放 */
 document.addEventListener('paste', async e => {
   const ed = e.target.closest?.('.rich'); if (!ed) return;
-  const d = e.clipboardData, html = d.getData('text/html'), imgs = [...d.files].filter(isImg), txt = d.getData('text/plain');
+  const d = e.clipboardData, html = d.getData('text/html'), txt = d.getData('text/plain');
+  let imgs = [...d.files].filter(isImg); if (!imgs.length) imgs = [...d.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(f => f && isImg(f));
   e.preventDefault(); CUR = ed;
   if (e.target.closest('figcaption')) return document.execCommand('insertText', false, txt.replace(/\s+/g, ' '));
-  if (imgs.length && !txt.trim()) return insertImages(imgs, ed);
+  if (imgs.length) { const only = !txt.trim() || /^https?:\/\/\S+$/.test(txt.trim()); await insertImages(imgs, ed); if (only) return edChanged(ed); }
   if (html) {
     const info = {}, h = sanitize(html, info); document.execCommand('insertHTML', false, h); prepFigs(ed); hydrate(ed);
-    if (info.droppedImg) toast('網頁裡的圖片沒有一起貼上，請另存後用「圖片」上傳。', 'bad');
-  } else document.execCommand('insertText', false, txt);
+    if (info.droppedImg && !imgs.length) await pasteWebImages(html, ed);
+  } else if (txt) document.execCommand('insertText', false, txt);
   edChanged(ed);
 });
+/* 從網頁複製的圖片：剪貼簿裡只有圖片網址時，試著把圖片抓下來存進筆記 */
+async function pasteWebImages(html, ed) {
+  const srcs = [...new DOMParser().parseFromString(html, 'text/html').images].map(i => i.getAttribute('src') || '').filter(u => /^(https:|data:image\/)/.test(u)).slice(0, 10), got = [];
+  for (const u of srcs) {
+    try {
+      let b;
+      if (u.startsWith('data:')) { const [m, d] = u.split(','), bin = atob(d); b = new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: m.slice(5).split(';')[0] }); }
+      else { const r = await fetch(u, { mode: 'cors', credentials: 'omit' }); if (!r.ok) throw 0; b = await r.blob(); }
+      if (/^image\//.test(b.type)) got.push(new File([b], 'paste.' + (b.type.split('/')[1] || 'png'), { type: b.type }));
+    } catch (e) { /* 那個網站不讓別人抓圖 */ }
+  }
+  if (got.length) await insertImages(got, ed);
+  if (got.length < srcs.length) toast('有圖片沒辦法直接貼上：請在圖片上按右鍵「複製圖片」再貼，或截圖後貼上。', 'bad');
+}
 let DRAG = null;
 document.addEventListener('dragstart', e => { DRAG = e.target.closest?.('.rich figure') || null; });
 document.addEventListener('dragend', () => { DRAG = null; });

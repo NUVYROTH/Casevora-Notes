@@ -6,10 +6,11 @@ const ST_DONE = STATUS[2];
 const TRACK_STAGES = ['進場', '加碼', '減碼', '移動停損', '部分止盈', '出場', '其他'];
 const RESULTS = ['止盈', '止損', '保本', '手動出場'];
 const DEFAULT_CATS = {
-  live: ['行情復盤', '今日規劃', 'SMC 教學', '交易心法', '其他'],
+  live: ['復盤＋今日規劃', 'SMC 教學', '交易心法', '其他'],
   class: ['SMC 基礎課程', '外匯課程', '直播課程', '其他'],
   ticket: ['日內', '波段', '短線', '其他']
 };
+const PREV_CATS = { live: ['行情復盤', '今日規劃', 'SMC 教學', '交易心法', '其他'] };
 const OLD_CATS = { live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'], class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'], ticket: ['不具合點指摘', '異常矯正與處理', '客訴案件', '內部稽核缺失', '外部稽核缺失', '現場衛生缺失', '設備異常', '文件修訂', '其他'] };
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
 const MODULES = {
@@ -18,7 +19,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '直播資料', fields: [
         F('title', '直播標題', 'text', { full: 1, ph: '這場直播在講什麼？' }), F('url', 'YouTube 直播網址', 'url', { full: 1, ph: 'https://youtube.com/live/…' }),
-        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1 }), F('cat', '直播分類', 'cat'), F('intro', '直播簡介', 'area', { full: 1 })] },
+        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1 }), F('cat', '直播分類', 'cat')] },
       { id: 'points', title: '直播重點', fields: [F('points', '直播重點', 'rich', { main: 1, ph: '邊看邊記。可以貼上截圖、插入表格與連結。' })] },
       { id: 'trade', title: '盈虧比計算', fields: [F('trades', '盈虧比計算', 'trades')] },
       { id: 'mind', title: '個人心得', fields: [F('mind', '個人心得', 'rich', { main: 1, ph: '哪裡有收穫？哪裡不同意？' })] },
@@ -71,7 +72,7 @@ const isType = t => Object.prototype.hasOwnProperty.call(MODULES, t);
 
 function newRecord(type) {
   const now = Date.now(), r = { id: uid('r'), type, rev: 0, createdAt: now, updatedAt: now, f: { [MODULES[type].dateKey]: ymd() }, tags: [], files: {}, cols: {} };
-  if (type === 'live') { r.todos = []; r.trades = []; }
+  if (type === 'live') { r.todos = []; r.trades = []; if (CFG.cats.live.includes(DEFAULT_CATS.live[0])) r.f.cat = DEFAULT_CATS.live[0]; }
   if (type === 'class') r.chapters = [{ id: uid('c'), title: '', f: {} }];
   if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.no = nextTicketNo(); }
   return r;

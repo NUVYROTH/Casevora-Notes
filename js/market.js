@@ -3,8 +3,13 @@
 const Y = '#fff200', C = '#7df3f7';
 const splitList = s => String(s || '').split(/[,，、\n]+/).map(x => x.trim()).filter(Boolean);
 const marketHTML = assets => '<p><span style="color:#c25a00"><b>*提醒：</b></span></p>' + assets.map(a => `<h2><span style="background-color:${Y}">${esc(a)}</span></h2>` + ['複盤', '做多', '做空'].map(x => `<h3><span style="background-color:${C}">${x}</span></h3><ol><li><br></li></ol>`).join('')).join('');
-const termsHTML = () => `<div id="terms" hidden>${splitList(CFG.terms).map(t => `<button type="button" data-ed="term" data-v="${esc(t)}">${esc(t)}</button>`).join('')}<a href="#/settings">編輯術語</a></div>`;
-ED.term = v => document.execCommand('insertText', false, v + (/[→。，]$/.test(v) ? '' : ' '));
+const termsHTML = () => `<div id="terms" hidden><button type="button" class="tclose" data-act="terms" aria-label="收起術語">✕ 收起</button>${splitList(CFG.terms).map(t => `<button type="button" data-ed="term" data-v="${esc(t)}">${esc(t)}</button>`).join('')}<a href="#/settings">編輯術語</a></div>`;
+ED.term = v => { document.execCommand('insertText', false, v + (/[→。，]$/.test(v) ? '' : ' ')); keepCaretVisible(); };
+/* 游標如果被上方固定的工具列擋住，就把畫面往下捲一點 */
+function keepCaretVisible() {
+  const s = getSelection(); if (!s.rangeCount) return; const r = s.getRangeAt(0).getBoundingClientRect(), bar = $('.recbar')?.getBoundingClientRect();
+  if (!r.height || !bar) return; if (r.top < bar.bottom + 8) scrollBy(0, r.top - bar.bottom - 40); else if (r.bottom > innerHeight - 20) scrollBy(0, r.bottom - innerHeight + 60);
+}
 
 /* 讀出「商品 → 做多／做空 → 價位」。週期（15m、1H）與比例（0.62）不算價位 */
 function parseLevels(html) {
@@ -26,7 +31,7 @@ const plain = n => String(+n.toFixed(8));
 const midOf = l => plain((l.lo + l.hi) / 2);
 const rangeText = l => l.lo === l.hi ? plain(l.lo) : `${plain(l.lo)}–${plain(l.hi)}`;
 Object.assign(ACT, {
-  terms() { const t = $('#terms'); t.hidden = !t.hidden; },
+  terms() { const t = $('#terms'); t.hidden = !t.hidden; $('[data-act=terms]', $('#tools'))?.classList.toggle('on', !t.hidden); },
   async market() {
     const { v, data } = await dialog({ title: '套用行情範本', body: `<label>這場直播有哪些商品（用頓號分開）<input name="a" value="${esc(CFG.assets)}"></label><p class="muted">每個商品會建立「複盤、做多、做空」三段，加在現有內容後面。</p>`, buttons: [['ok', '套用範本', 'pri']] });
     const a = splitList(data.a); if (v !== 'ok' || !a.length) return;

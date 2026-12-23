@@ -105,10 +105,11 @@ h1,h2{font-weight:800}
 .lk small{font-size:.82rem;color:var(--soft)}.lk em{font-style:normal;font-weight:700;color:var(--lk,var(--brand));font-size:.85rem}
 .fonts .lk{align-items:flex-start;text-align:left}.fonts .ic{font-size:1.4rem;line-height:1}.fonts .pv{font-size:1.3rem}
 #side nav a.on{background:var(--ground)}.btn.pri{box-shadow:0 2px 6px rgba(0,0,0,.08)}
-/* 版面：跟記帳幫手一樣，上方圓角橫幅（吉祥物＋標題）、下面一排圓角選單，內容置中；不用側欄和手機底部選單 */
-#app{display:block}
-#side,#scrim,#bottom,#top>.only-m,#top>a.ibtn{display:none!important}
-#top{position:relative;height:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand date" "search search";align-items:center;gap:14px 16px;padding:24px max(20px,calc((100% - 1100px)/2)) 20px;background:linear-gradient(135deg,var(--hd1),var(--hd2));border:0;border-radius:0 0 28px 28px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+/* 版面：記帳幫手的上方圓角橫幅＋左邊可收起的選單 */
+#bottom,#pills{display:none!important}
+#top>a.ibtn{display:none}
+#top{position:relative;height:auto;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"tog brand date" "search search search";align-items:center;gap:14px 16px;padding:22px 28px 18px;background:linear-gradient(135deg,var(--hd1),var(--hd2));border:0;border-radius:0 0 28px 28px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+#top>.only-m{grid-area:tog;display:none;color:var(--hdink,#fff);background:rgba(255,255,255,.25);border-radius:12px}
 .hbrand{grid-area:brand;display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--hdink,#fff);min-width:0}
 .hbrand img{width:64px;height:64px;flex:none;border-radius:18px;background:rgba(255,255,255,.8);object-fit:contain;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .hbrand b{display:block;font-size:1.9rem;font-weight:800;line-height:1.2;letter-spacing:1px;text-shadow:0 2px 0 rgba(0,0,0,.18)}
@@ -117,22 +118,32 @@ h1,h2{font-weight:800}
 #searchForm{grid-area:search;max-width:none}
 #searchForm input{background:rgba(255,255,255,.95);border-color:transparent}
 #searchForm .btn{background:var(--paper);border-color:transparent}
-#pills{position:sticky;top:0;z-index:25;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px max(16px,calc((100% - 1100px)/2));background:var(--ground)}
-#pills::-webkit-scrollbar{display:none}
-#pills a{flex:none;display:inline-flex;gap:6px;align-items:center;min-height:40px;border:2px solid var(--line);border-radius:999px;padding:6px 15px;background:var(--paper);text-decoration:none;font-weight:700;white-space:nowrap}
-#pills a:hover{background:var(--brand-soft)}
-#pills a.on{background:var(--brand);border-color:var(--brand);color:#fff}
-#main{max-width:1100px;margin:0 auto;padding:16px 0 60px}
-@media(max-width:1140px){#main{padding:16px 20px 60px}}
-.recbar{top:60px;margin-top:-16px}
-#info{top:250px}
-html{scroll-padding-top:200px}
+#main{max-width:1100px;padding:16px 28px 60px}
+/* 左邊選單 */
+#side{padding:14px 0 14px 12px;gap:14px;transition:width .15s}
+.sidetog{display:flex;align-items:center;gap:10px;margin-right:12px;padding:9px 12px;border:2px solid var(--line);border-radius:14px;background:rgba(255,255,255,.7);font-weight:700;color:var(--ink)}
+.sidetog span{font-size:1.15rem;line-height:1}
+#side nav a b{font-weight:inherit}
+body.mini{--side:72px}
+body.mini #side nav a,body.mini .sidetog{justify-content:center;padding-inline:0}
+body.mini #side nav a{border-radius:12px 0 0 12px}
+body.mini #side nav a b,body.mini .sidetog b,body.mini #side .where{display:none}
+.recbar{top:0;margin-top:-16px}
+#info{top:180px}
+html{scroll-padding-top:150px}
+html:has(#terms:not([hidden])){scroll-padding-top:200px}
+/* 術語列：一行、可左右滑、有收起 */
+#terms{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:6px 2px 4px}
+#terms button,#terms a{flex:none}
+#terms .tclose{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700;position:sticky;left:0;z-index:1}
+#tools button.on{background:var(--brand-soft);border-radius:8px}
 @media(max-width:820px){
-#top{grid-template-columns:minmax(0,1fr);grid-template-areas:"brand" "search";padding:18px 14px 14px;gap:12px;border-radius:0 0 22px 22px}
+#top{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"tog brand" "search search";padding:14px 12px 12px;gap:10px;border-radius:0 0 22px 22px}
+#top>.only-m{display:grid}
 #todayLabel{display:none}
-.hbrand img{width:52px;height:52px;border-radius:15px}.hbrand b{font-size:1.45rem}.hbrand small{font-size:.78rem}
-#pills{padding:8px 14px}
+.hbrand img{width:48px;height:48px;border-radius:14px}.hbrand b{font-size:1.35rem}.hbrand small{font-size:.75rem}
 #main{padding:14px 14px 60px}
-.recbar{top:58px;margin-top:-14px}
-html{scroll-padding-top:170px}
+body.mini{--side:0px}
+.recbar{top:0;margin-top:-14px}
+html{scroll-padding-top:140px}
 }

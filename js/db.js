@@ -55,7 +55,7 @@ async function loadAll() {
   if (m) Object.assign(CFG, m.v);
   if (CFG.terms === OLD_TERMS) CFG.terms = DEF_TERMS;
   if (CFG.ticketPrefix === 'CN') CFG.ticketPrefix = 'TR';
-  for (const k in OLD_CATS) if (JSON.stringify(CFG.cats?.[k]) === JSON.stringify(OLD_CATS[k])) CFG.cats[k] = [...DEFAULT_CATS[k]];
+  for (const k in DEFAULT_CATS) if ([OLD_CATS[k], PREV_CATS[k]].some(o => o && JSON.stringify(CFG.cats?.[k]) === JSON.stringify(o))) CFG.cats[k] = [...DEFAULT_CATS[k]];
   REC.clear(); rs.forEach(r => REC.set(r.id, r));
 }
 const live = (type) => [...REC.values()].filter(r => !r.deletedAt && (!type || r.type === type));

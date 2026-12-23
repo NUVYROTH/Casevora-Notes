@@ -141,7 +141,7 @@ function openRecord(type, id, mode) {
 function drawRecord() {
   const r = V.rec, m = MODULES[r.type], ed = V.mode === 'edit'; selectFig(null); CUR = RNG = null;
   if (ed && !V.isNew && !V.base) { V.base = clone(V.lastSaved); }
-  $('#main').innerHTML = `<div class="rec m-${r.type}"><div class="recbar"><div class="recbar1"><a class="btn" href="#/${r.type}">‹ ${m.name}</a><span id="saveState" class="muted" role="status">${V.isNew ? '輸入後會自動保存' : '已保存'}</span><div class="seg"><label><input type="radio" name="mode" data-mode="edit" ${ed ? 'checked' : ''}><span>編輯</span></label><label><input type="radio" name="mode" data-mode="read" ${ed ? '' : 'checked'}><span>閱讀</span></label></div><button type="button" class="btn only-n" data-act="toc">目錄</button><button type="button" class="btn" data-act="more">匯出／更多</button></div>${ed ? toolbarHTML() + (r.type === 'live' ? termsHTML() : '') : ''}</div><div id="conflict"></div>
+  $('#main').innerHTML = `<div class="rec m-${r.type}"><div class="recbar"><div class="recbar1"><a class="btn" href="#/${r.type}">‹ ${m.name}</a><span id="saveState" class="muted" role="status">${V.isNew ? '輸入後會自動保存' : '已保存'}</span><div class="seg"><label><input type="radio" name="mode" data-mode="edit" ${ed ? 'checked' : ''}><span>編輯</span></label><label><input type="radio" name="mode" data-mode="read" ${ed ? '' : 'checked'}><span>閱讀</span></label></div><button type="button" class="btn only-n" data-act="toc">目錄</button><button type="button" class="btn pri" data-act="saveNow">💾 儲存</button><button type="button" class="btn" data-act="more">匯出／更多</button></div>${ed ? toolbarHTML() + (r.type === 'live' ? termsHTML() : '') : ''}</div><div id="conflict"></div>
   <div class="recgrid"><div class="sheet">${ed ? m.sections.map(s => `<section class="sec" id="sec_${s.id}"><h2>${esc(s.title)}</h2>${s.id === 'points' ? '<div class="btns secbtn"><button type="button" class="btn" data-act="market">📈 套用行情範本</button></div>' : ''}<div class="grid">${s.fields.map(fieldHTML).join('')}</div>${s.id === 'd' ? `<div id="rounds">${roundBox(r)}</div>` : ''}</section>`).join('') : docHTML(r)}</div><aside id="info" aria-label="目錄與相關資訊"></aside></div></div>`;
   mountRich($('#main')); hydrate($('#main')); drawAside(); window.scrollTo(0, 0);
 }
@@ -216,6 +216,7 @@ async function newCategory(m) {
 
 /* ---- 按鈕 ---- */
 const ACT = {
+  async saveNow() { if (!V) return; collect(); V.dirty = true; await flush(); if (V.conflict) return; toast(V.failed ? '沒有存到，請再按一次' : '已儲存（平常停下來一秒也會自動儲存）', V.failed ? 'bad' : ''); },
   openRich(b) { const path = b.dataset.path, f = { label: b.dataset.label, main: 1 }, d = document.createElement('div'); d.innerHTML = richHTML(path, f, ''); const n = d.firstElementChild; $('.rich', n).classList.remove('main'); b.closest('.fld').replaceWith(n); mountRich(n); $('.rich', n).focus(); },
   jump(b) { let el = $('#' + b.dataset.to); if (b.dataset.hsec) el = $$('#' + b.dataset.hsec + ' .rich h2,#' + b.dataset.hsec + ' .rich h3').filter(h => h.textContent.trim())[+b.dataset.hi]; $('#info').classList.remove('open'); el?.scrollIntoView({ block: 'start' }); },
   toc() { $('#info').classList.toggle('open'); },
