@@ -207,7 +207,7 @@ document.addEventListener('paste', async e => {
   let imgs = [...d.files].filter(isImg); if (!imgs.length) imgs = [...d.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(f => f && isImg(f));
   e.preventDefault(); CUR = ed;
   if (e.target.closest('figcaption')) return document.execCommand('insertText', false, txt.replace(/\s+/g, ' '));
-  if (CUT_FIG && !imgs.length && (!txt.trim() || txt.trim() === CUT_MARK)) return pasteCutFig(ed);
+  if (txt.trim() === CUT_MARK || (CUT_FIG && !imgs.length && !txt.trim())) { if (!CUT_FIG) CUT_FIG = cutStored(); return CUT_FIG ? pasteCutFig(ed) : toast('找不到剪下的圖片，請再剪下一次', 'bad'); }
   if (imgs.length) { const only = !txt.trim() || /^https?:\/\/\S+$/.test(txt.trim()); await insertImages(imgs, ed); if (only) return edChanged(ed); }
   if (html) {
     const info = {}, h = sanitize(html, info); document.execCommand('insertHTML', false, h); prepFigs(ed); hydrate(ed);
@@ -292,10 +292,13 @@ async function cropFig(f) {
 }
 
 /* 剪下圖片：工具列「剪下」或選到圖片按 Ctrl+X，再到要放的位置按 Ctrl+V（大小、位置、說明都保留） */
-let CUT_FIG = ''; const CUT_MARK = '〔Casevora-Notes 剪下的圖片〕';
+let CUT_FIG = ''; const CUT_MARK = '〔Casevora-Notes 剪下的圖片〕', CUT_KEY = 'casevoraNotes_cut';
+/* 剪下的圖片也記在這台瀏覽器，重新整理或換一篇筆記後還能貼 */
+const cutStored = () => { try { return localStorage.getItem(CUT_KEY) || ''; } catch (e) { return ''; } };
+const cutKeep = h => { try { h ? localStorage.setItem(CUT_KEY, h) : localStorage.removeItem(CUT_KEY); } catch (e) { /* 無痕模式 */ } };
 function cutFig(f) {
   const ed = f.closest('.rich'), c = f.cloneNode(true); c.classList.remove('sel'); c.removeAttribute('contenteditable'); c.removeAttribute('draggable'); $('img', c)?.removeAttribute('src');
-  CUT_FIG = sanitize(c.outerHTML); CUT_FROM = { ed, prev: f.previousElementSibling }; navigator.clipboard?.writeText(CUT_MARK).catch(() => {});
+  CUT_FIG = sanitize(c.outerHTML); cutKeep(CUT_FIG); CUT_FROM = { ed, prev: f.previousElementSibling }; navigator.clipboard?.writeText(CUT_MARK).catch(() => {});
   selectFig(null); f.remove(); prepFigs(ed); edChanged(ed); cutBar(); toast('已剪下圖片：點到要放的地方，按 Ctrl+V 或「貼到游標位置」');
 }
 let CUT_FROM = null;
@@ -313,14 +316,14 @@ document.addEventListener('click', async e => {
   if (b.dataset.cut === 'back') {
     const t = document.createElement('div'); t.innerHTML = CUT_FIG; const fig = t.firstElementChild;
     const prev = CUT_FROM.prev; prev && prev.isConnected && prev.parentNode === ed ? prev.after(fig) : ed.prepend(fig);
-    CUT_FIG = ''; prepFigs(ed); await hydrate(ed); edChanged(ed); cutBar(); return toast('圖片放回原處了');
+    CUT_FIG = ''; cutKeep(''); prepFigs(ed); await hydrate(ed); edChanged(ed); cutBar(); navigator.clipboard?.writeText('').catch(() => {}); return toast('圖片放回原處了');
   }
   const sel = getSelection(), target = sel.rangeCount && sel.anchorNode && sel.anchorNode.parentElement?.closest('.rich');
   if (!target) { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
   pasteCutFig(target || ed);
 });
 async function pasteCutFig(ed) {
-  document.execCommand('insertHTML', false, CUT_FIG + '<p><br></p>'); CUT_FIG = ''; cutBar();
+  document.execCommand('insertHTML', false, CUT_FIG + '<p><br></p>'); CUT_FIG = ''; cutKeep(''); cutBar(); navigator.clipboard?.writeText('').catch(() => {});
   prepFigs(ed); await hydrate(ed); edChanged(ed); toast('已貼上圖片');
 }
 document.addEventListener('keydown', e => {
