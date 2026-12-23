@@ -131,7 +131,23 @@ async function buildPdf(recs) {
   const S = 2, PW = 595 * S, PH = 842 * S, MX = 48 * S, MT = 52 * S, MB = 60 * S, CW = PW - MX * 2;
   const FAM = getComputedStyle(document.body).fontFamily || 'sans-serif', ink = '#1f2a24';
   const pages = []; let cv, x, y, title = '';
-  const newPage = () => { if (cv) pages.push(cv); cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'top'; y = MT; };
+  /* 換頁時在新的一頁最上面寫「接上頁」：目前的段落（例如 BTC ｜ 做多 ｜ 2.天圖…） */
+  const C = { h2: '', h3: '', item: '' }; let CUR = null;
+  const crumbs = mode => {
+    if (mode === 'none' || !CUR) return '';
+    const t = CUR.t, parts = [];
+    if (t !== 'h2') parts.push(C.h2);
+    if (!/^h[23]$/.test(t) && t !== 'kv') parts.push(C.h3);
+    if (mode === 'cont' && C.item) parts.push(C.item + '（接上頁）');
+    return parts.filter(Boolean).join('　｜　');
+  };
+  const newPage = (mode = 'fresh') => {
+    if (cv) pages.push(cv); cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'top'; y = MT;
+    let h = crumbs(mode); if (!h) return;
+    x.font = `700 ${10 * S}px ${FAM}`; while (h.length > 4 && x.measureText(h).width > CW) h = h.slice(0, -2) + '…';
+    x.fillStyle = '#9a6b2f'; x.fillText(h, MX, 22 * S); x.fillStyle = '#ecd9b8'; x.fillRect(MX, 38 * S, CW, 1 * S);
+  };
+  const short = s => { s = s.replace(/\s+/g, ' ').trim(); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
   const font = (sz, b) => { x.font = `${b ? 700 : 400} ${sz * S}px ${FAM}`; };
   const toks = s => s.match(/\n|[A-Za-z0-9.,:;!?%#@&+\-_/()[\]'"$=<>]+\s*|\s+|./gsu) || [];
   /* 把一段文字切成行，每行是 [{t,b}] */
@@ -150,7 +166,7 @@ async function buildPdf(recs) {
     const L = lines(rs, sz, CW - indent * S), h = sz * lh * S;
     if (keep && y + h * Math.min(L.length, 1) + keep > PH - MB) newPage();
     for (const [i, line] of L.entries()) {
-      if (y + h > PH - MB) newPage();
+      if (y + h > PH - MB) newPage(i ? 'cont' : 'fresh');
       let cx = MX + indent * S; x.fillStyle = color;
       if (i === 0 && mark) { font(sz, false); x.fillText(mark, cx - x.measureText(mark).width - 5 * S, y + (h - sz * S) / 2); }
       for (const p of line) { font(sz, p.b); x.fillText(p.t, cx, y + (h - sz * S) / 2); cx += x.measureText(p.t).width; }
@@ -159,10 +175,16 @@ async function buildPdf(recs) {
     y += gap * S;
   };
   for (const { blocks } of recs) {
-    newPage(); title = blocks[0]?.runs?.map(r => r.t).join('') || '';
+    CUR = null; newPage('none'); title = blocks[0]?.runs?.map(r => r.t).join('') || ''; C.h2 = C.h3 = C.item = '';
     for (const k of blocks) {
+      CUR = k; const kt = (k.runs || []).map(r => r.t).join('');
+      if (k.t === 'h1') C.h2 = C.h3 = C.item = '';
+      else if (k.t === 'h2') { C.h2 = short(kt); C.h3 = C.item = ''; }
+      else if (k.t === 'h3') { C.h3 = short(kt); C.item = ''; }
+      else if (k.t === 'li') C.item = short((k.mark === '•' ? '' : k.mark + ' ') + kt);
+      else if (k.t === 'p') C.item = short(kt);
       if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 18, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: '#666', gap: 10 }); }
-      else if (k.t === 'h2') { if (y + 60 * S > PH - MB) newPage(); y += 6 * S; text([{ t: k.runs.map(r => r.t).join('').trim(), b: true }], { sz: 13.5, lh: 1.4, color: '#b4463c', gap: 2 }); x.fillStyle = '#e8b4ae'; x.fillRect(MX, y, CW, 1.2 * S); y += 8 * S; }
+      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: k.runs.map(r => r.t).join('').trim(), b: true }], { sz: 13.5, lh: 1.4, color: '#b4463c', gap: 2 }); x.fillStyle = '#e8b4ae'; x.fillRect(MX, y, CW, 1.2 * S); y += 8 * S; }
       else if (k.t === 'h3') text([{ t: k.runs.map(r => r.t).join('').trim(), b: true }], { sz: 12, lh: 1.5, gap: 3, keep: 40 * S });
       else if (k.t === 'p') text(k.runs);
       else if (k.t === 'li') text(k.runs, { indent: 18 + k.lvl * 16, mark: k.mark, gap: 3 });
@@ -170,7 +192,7 @@ async function buildPdf(recs) {
       else if (k.t === 'img') {
         const iw = k.im.naturalWidth, ih = k.im.naturalHeight; let w = CW * Math.min(100, k.w) / 100, h = w * ih / iw;
         const maxH = PH - MT - MB - 20 * S; if (h > maxH) { h = maxH; w = h * iw / ih; }
-        if (y + h > PH - MB) newPage();
+        if (y + h > PH - MB) newPage('cont');
         x.drawImage(k.im, MX + (CW - w) / 2, y, w, h); y += h + 4 * S;
         if (k.cap) text([{ t: k.cap }], { sz: 9, color: '#777', gap: 6 }); else y += 6 * S;
       }
