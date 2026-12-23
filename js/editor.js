@@ -180,7 +180,7 @@ const ED = {
     }
   }, 
   ul: () => listCmd('insertUnorderedList'), ol: () => listCmd('insertOrderedList'),
-  undo: () => document.execCommand('undo'), redo: () => document.execCommand('redo'),
+  undo: () => histGo(CUR, -1), redo: () => histGo(CUR, 1),
   async image() { const ed = CUR, fs = await pickImages(true); if (fs.length) { CUR = ed; restore(); await insertImages(fs, ed); } },
   async link() {
     const ed = CUR, r = RNG, sel = r ? r.toString() : '', { v, data } = await dialog({ title: '插入連結', body: `<label>網址<input name="u" type="url" placeholder="https://" autofocus></label><label>顯示文字<input name="t" value="${esc(sel)}"></label>`, buttons: [['ok', '插入連結', 'pri']] });
@@ -464,3 +464,34 @@ document.addEventListener('keydown', e => {
 });
 /* 選到圖片後開始打字或按方向鍵，就取消選取，避免 Backspace 誤刪圖片 */
 document.addEventListener('keydown', e => { if (FIG && !e.ctrlKey && !e.metaKey && !e.target.classList?.contains('figgrip') && (e.key.length === 1 || /^Arrow|^Enter$/.test(e.key))) selectFig(null); });
+
+/* 復原／重做（Ctrl+Z、Ctrl+Y、Ctrl+Shift+Z）：打字和圖片的動作（移動、大小、對齊、並排、剪下、刪除、框起來）都記下來 */
+const HIST = new WeakMap(); let HIST_SKIP = false, HIST_T = null;
+const histHTML = ed => ed.innerHTML.replace(/ src="blob:[^"]*"/g, '').replace(/ class="sel"/g, '').replace(/ sel(?=")/g, '');
+function histOf(ed) { let h = HIST.get(ed); if (!h) { h = { list: [histHTML(ed)], pos: 0 }; HIST.set(ed, h); } return h; }
+function histSave(ed) {
+  const h = histOf(ed), now = histHTML(ed); if (h.list[h.pos] === now) return;
+  h.list.splice(h.pos + 1); h.list.push(now); if (h.list.length > 150) h.list.shift(); h.pos = h.list.length - 1;
+}
+async function histGo(ed, d) {
+  if (!ed || !ed.isConnected) ed = CUR && CUR.isConnected ? CUR : $('.rich'); if (!ed) return;
+  clearTimeout(HIST_T); histSave(ed); const h = histOf(ed), to = h.pos + d;
+  if (to < 0 || to >= h.list.length) return toast(d < 0 ? '沒有可以復原的了' : '沒有可以重做的了');
+  h.pos = to; selectFig(null); HIST_SKIP = true; ed.innerHTML = h.list[to]; prepFigs(ed); h.list[to] = histHTML(ed); await hydrate(ed); h.list[to] = histHTML(ed);
+  ed.dispatchEvent(new Event('input', { bubbles: true })); HIST_SKIP = false;
+  ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  if ($('.cutbar') && typeof cutBar === 'function') cutBar();
+}
+document.addEventListener('focusin', e => { const ed = e.target.closest?.('.rich'); if (ed) histOf(ed); });
+document.addEventListener('pointerdown', e => { const ed = e.target.closest?.('.rich'); if (ed) histOf(ed); }, true);
+document.addEventListener('input', e => {
+  const ed = e.target.closest?.('.rich'); if (!ed || HIST_SKIP) return; histOf(ed);
+  clearTimeout(HIST_T); const typing = e.inputType && /^insert(Text|CompositionText)|^delete(Content|Word)/.test(e.inputType);
+  if (typing) HIST_T = setTimeout(() => histSave(ed), 600); else histSave(ed);
+});
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  const t = e.target; if (t.closest?.('input,textarea,figcaption,dialog')) return;
+  const ed = t.closest?.('.rich') || (FIG && FIG.closest('.rich')) || (t.closest?.('#figbar,.figgrip') && CUR); if (!ed) return;
+  e.preventDefault(); histGo(ed, k === 'y' || e.shiftKey ? 1 : -1);
+});
