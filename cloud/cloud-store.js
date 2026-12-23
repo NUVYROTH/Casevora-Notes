@@ -2,7 +2,7 @@
    其他程式照舊呼叫 tx / dbGet / dbPut，這裡在記憶體裡模擬同樣的介面，再一筆一筆存到雲端。
    資料放在 data/users/<自己的 id>/ 底下，只有本人看得到（連網頁擁有者以外的人都看不到）。 */
 'use strict';
-const CLOUD = { ok: false, db: null, assets: null, base: '', pending: 0, failed: false, slow: false };
+const CSTORE = { ok: false, db: null, assets: null, base: '', pending: 0, failed: false, slow: false };
 const MEM = { records: new Map(), files: new Map(), meta: new Map() };
 const PARTS = new Map(); // 文件 id → 拆成幾份（一份文件最多 256 KB，長的逐字稿會拆開存）
 const CHUNK = 60000;
@@ -12,18 +12,18 @@ const useCap = async n => {
   if (!window.claude?.use) return null;
   return Promise.race([window.claude.use(n).catch(() => null), new Promise(r => setTimeout(() => r(null), 30000))]);
 };
-const col = n => CLOUD.db.collection(`${CLOUD.base}/${n}`);
+const col = n => CSTORE.db.collection(`${CSTORE.base}/${n}`);
 
 async function cloudInit() {
   const [db, user, assets] = await Promise.all([useCap('db'), useCap('user'), useCap('assets')]);
   const id = user ? await user.id().catch(() => null) : null;
   if (!db || !id) return;
-  Object.assign(CLOUD, { db, assets, base: `data/users/${id}/store` });
+  Object.assign(CSTORE, { db, assets, base: `data/users/${id}/store` });
   const load = n => new Promise(ok => {
     let last = null, un = null, done = false;
     const end = s => { if (done) return; done = true; clearTimeout(t); try { un?.(); } catch (e) { /* 已結束 */ } ok(s); };
-    const t = setTimeout(() => { CLOUD.slow = true; end(last); }, 15000);
-    un = col(n).onSnapshot(s => { last = s; if (!s.metadata.fromCache) end(s); }, () => { CLOUD.slow = true; end(last); });
+    const t = setTimeout(() => { CSTORE.slow = true; end(last); }, 15000);
+    un = col(n).onSnapshot(s => { last = s; if (!s.metadata.fromCache) end(s); }, () => { CSTORE.slow = true; end(last); });
   });
   const [R, F, M] = await Promise.all(['records', 'files', 'meta'].map(load));
   const joinDocs = (snap, into) => {
@@ -37,7 +37,7 @@ async function cloudInit() {
   };
   joinDocs(R, MEM.records); joinDocs(M, MEM.meta);
   for (const d of F?.docs || []) { const v = { ...d.data() }; MEM.files.set(d.id, v); if (v.assetId) FILE_ASSET.set(d.id, v.assetId); }
-  CLOUD.ok = true;
+  CSTORE.ok = true;
 }
 
 /* ---- 模擬 IndexedDB 的交易 ---- */
@@ -84,31 +84,31 @@ async function fetchBlob(v) {
 /* ---- 存到雲端：同一筆一次只寫一個，連續修改只寫最後一次 ---- */
 const WQ = new Map();
 function persist(s, k) {
-  if (!CLOUD.ok) { CLOUD.failed = true; cloudBadge(); return; }
+  if (!CSTORE.ok) { CSTORE.failed = true; cloudBadge(); return; }
   const key = s + '/' + k, e = WQ.get(key) || { busy: false, want: false }; WQ.set(key, e); e.want = true;
   if (!e.busy) runQ(s, k, e);
 }
 async function runQ(s, k, e) {
-  e.busy = true; CLOUD.pending++; cloudBadge();
+  e.busy = true; CSTORE.pending++; cloudBadge();
   while (e.want) {
     e.want = false;
     try { await writeOne(s, k); }
     catch (err) {
       await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500));
-      try { await writeOne(s, k); CLOUD.failed = false; }
-      catch (err2) { CLOUD.failed = true; toast(err2?.code === 'quota_exceeded' ? 'claude.ai 的雲端空間滿了，這次修改沒有存上去。請先下載備份，再清理回收桶。' : '剛剛的修改沒有存到雲端，請檢查網路後再改一次。', 'bad'); }
+      try { await writeOne(s, k); CSTORE.failed = false; }
+      catch (err2) { CSTORE.failed = true; toast(err2?.code === 'quota_exceeded' ? 'claude.ai 的雲端空間滿了，這次修改沒有存上去。請先下載備份，再清理回收桶。' : '剛剛的修改沒有存到雲端，請檢查網路後再改一次。', 'bad'); }
     }
   }
-  e.busy = false; CLOUD.pending--; cloudBadge();
+  e.busy = false; CSTORE.pending--; cloudBadge();
 }
 async function writeOne(s, k) {
   if (s === 'files') {
     const v = MEM.files.get(k), ref = col('files').doc(k);
-    if (!v) { const old = FILE_ASSET.get(k); await ref.delete(); if (old && CLOUD.assets) await CLOUD.assets.delete(old).catch(() => {}); FILE_ASSET.delete(k); return; }
+    if (!v) { const old = FILE_ASSET.get(k); await ref.delete(); if (old && CSTORE.assets) await CSTORE.assets.delete(old).catch(() => {}); FILE_ASSET.delete(k); return; }
     if (!v.assetId) {
-      if (!CLOUD.assets) throw Object.assign(new Error('no assets'), { code: 'unavailable' });
+      if (!CSTORE.assets) throw Object.assign(new Error('no assets'), { code: 'unavailable' });
       if (!v.blob) return;
-      const a = await CLOUD.assets.upload(v.blob); v.assetId = a.id; v.url = a.url;
+      const a = await CSTORE.assets.upload(v.blob); v.assetId = a.id; v.url = a.url;
     }
     FILE_ASSET.set(k, v.assetId);
     await ref.set({ id: v.id, name: v.name || '', type: v.type || '', size: v.size || 0, createdAt: v.createdAt || Date.now(), assetId: v.assetId, url: v.url || '' });
@@ -128,10 +128,10 @@ const FILE_ASSET = new Map();
 function cloudBadge() {
   let b = document.getElementById('cloudState');
   if (!b) { if (!document.body) return; b = document.createElement('div'); b.id = 'cloudState'; b.setAttribute('role', 'status'); document.body.append(b); }
-  const st = !CLOUD.ok ? ['off', '⚠️ 沒有連上 claude.ai，這次的修改不會保存'] : CLOUD.pending ? ['busy', '☁️ 正在存到 claude.ai…'] : CLOUD.failed ? ['off', '⚠️ 有修改沒存到雲端'] : CLOUD.slow ? ['busy', '☁️ 雲端資料可能還沒載完'] : ['ok', '☁️ 已存到 claude.ai 帳號'];
+  const st = !CSTORE.ok ? ['off', '⚠️ 沒有連上 claude.ai，這次的修改不會保存'] : CSTORE.pending ? ['busy', '☁️ 正在存到 claude.ai…'] : CSTORE.failed ? ['off', '⚠️ 有修改沒存到雲端'] : CSTORE.slow ? ['busy', '☁️ 雲端資料可能還沒載完'] : ['ok', '☁️ 已存到 claude.ai 帳號'];
   b.className = st[0]; b.textContent = st[1];
 }
-addEventListener('beforeunload', e => { if (CLOUD.pending) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', e => { if (CSTORE.pending) { e.preventDefault(); e.returnValue = ''; } });
 
 /* 雲端版不能自己清圖片（避免資料還沒載完就刪掉），也不註冊離線快取 */
 cleanFiles = async () => {};

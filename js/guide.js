@@ -1,6 +1,6 @@
 /* 每一頁下方的使用說明（可收合）：左邊是畫面示意，金色數字對應右邊文字；上方「重要」提示列 */
 'use strict';
-const isCloud = () => typeof CLOUD !== 'undefined';
+const isCloud = () => typeof CSTORE !== 'undefined';
 const gN = k => `<span class="gx-n">${k}</span>`;
 const gB = (t, o = {}) => `<span class="gx-bn">${o.n ? gN(o.n) : ''}<span class="gx-b ${o.dk ? 'dk' : ''} ${o.ok ? 'ok' : ''} ${o.rd ? 'rd' : ''} ${o.hl ? 'hl' : ''}">${t}</span></span>`;
 const gIn = (t, hl) => `<span class="gx-in ${hl ? 'hl' : ''}">${t || ''}</span>`;
