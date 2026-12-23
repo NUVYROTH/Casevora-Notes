@@ -295,3 +295,6 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .cropbox i[data-h=nw]{left:-9px;top:-9px;cursor:nwse-resize}.cropbox i[data-h=se]{right:-9px;bottom:-9px;cursor:nwse-resize}
 .cropbox i[data-h=ne]{right:-9px;top:-9px;cursor:nesw-resize}.cropbox i[data-h=sw]{left:-9px;bottom:-9px;cursor:nesw-resize}
 .dlg .crop+.cropsz{margin-top:8px}
+
+/* 有常用按鈕的欄位：只用按鈕選，不另外顯示文字框 */
+.chipval{display:none!important}

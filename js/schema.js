@@ -19,7 +19,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '直播資料', fields: [
         F('title', '直播標題', 'text', { full: 1, ph: '這場直播在講什麼？' }), F('url', 'YouTube 直播網址', 'url', { full: 1, ph: 'https://youtube.com/live/…' }),
-        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1, people: 1, full: 1, ph: '點上面的常用講者，或自己打字' }), F('cat', '直播分類', 'cat')] },
+        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1, people: 1, full: 1 }), F('cat', '直播分類', 'cat')] },
       { id: 'points', title: '直播重點', fields: [F('points', '直播重點', 'rich', { main: 1, ph: '邊看邊記。可以貼上截圖、插入表格與連結。' })] },
       { id: 'trade', title: '盈虧比計算', fields: [F('trades', '盈虧比計算', 'trades')] },
       { id: 'mind', title: '個人心得', fields: [F('mind', '個人心得', 'rich', { main: 1, ph: '哪裡有收穫？哪裡不同意？' })] },
@@ -32,7 +32,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '課程資料', fields: [
         F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：09:00–12:00' }),
-        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1, ph: '點上面的常用講者，或自己打字' }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
+        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
         F('intro', '課程簡介', 'area', { full: 1 })] },
       { id: 'content', title: '第一部分：課程內容', fields: [F('chapters', '章節', 'chapters')] },
       { id: 'learn', title: '第二部分：學習重點', fields: [
@@ -48,7 +48,7 @@ const MODULES = {
       { id: 'info', title: '交易基本資料', fields: [
         F('no', '交易編號'), F('status', '目前狀態', 'status'), F('item', '商品', 'text', { suggest: 1, ph: '例：EURUSD、XAUUSD、BTC' }), F('date', '進場日期', 'date'),
         F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
-        F('setup', '進場依據', 'area', { full: 1, chips: 1, ph: '點上面的常用選項，或自己打字' }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
+        F('setup', '進場依據', 'area', { full: 1, chips: 1 }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
       { id: 'price', title: '價位與倉位', fields: [
         F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc')] },
       { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },

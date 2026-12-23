@@ -21,7 +21,7 @@ function fieldHTML(f) {
   const r = V.rec, m = r.type, v = r.f[f.k] || '', nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
-    case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" aria-label="${esc(f.label)}" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
+    case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" class="chipval" aria-label="${esc(f.label)}" tabindex="-1">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
     case 'cat': return wrap(`<select ${nm} data-cat>${['', ...new Set([...CFG.cats[m], ...(v ? [v] : [])])].map(c => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(c || '尚未分類')}</option>`).join('')}<option value="__new">＋ 新增分類…</option></select>`);
     case 'status': return wrap(`<select ${nm} class="${STATUS_CLS[v] || ''}">${STATUS.map(s => `<option ${s === v ? 'selected' : ''}>${s}</option>`).join('')}</select>`);
     case 'pick': return `<div class="fld"><span class="lab">${esc(f.label)}</span><div class="seg">${f.opts.map(o => `<label><input type="radio" name="p_${f.k}" ${nm} value="${o}" ${o === v ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
@@ -36,7 +36,7 @@ function fieldHTML(f) {
     case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${rrText(r.f, f.k) || '<span class="muted">填好價位就會自動算</span>'}</output></div>`;
     default: {
       const dl = f.suggest ? `<datalist id="dl_${f.k}">${[...new Set([...(f.people ? CFG.speakers : []), ...suggestions(m, f.k)])].map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
-      if (f.people) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用講者">${speakerChips(v)}</div><input type="text" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" aria-label="${esc(f.label)}" list="dl_${f.k}">${dl}</div>`;
+      if (f.people) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用講者">${speakerChips(v)}</div><input type="text" ${nm} value="${esc(v)}" class="chipval" aria-label="${esc(f.label)}" tabindex="-1"></div>`;
       return wrap(`<input type="${f.type}" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${dl ? `list="dl_${f.k}"` : ''} ${f.type === 'date' ? 'max="9999-12-31"' : ''}>${dl}`) + (f.k === 'url' ? `<div class="full" id="yt">${ytHTML(v)}</div>` : '');
     }
   }
@@ -284,7 +284,7 @@ async function trashRecord(id) {
 
 /* 進場依據：常用選項點一下就加進去，再點一次拿掉 */
 const setupList = v => splitList(v);
-const setupChips = v => { const on = setupList(v); return CFG.setups.map(s => `<button type="button" class="chip ${on.includes(s) ? 'on' : ''}" data-act="setupChip" data-v="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="setupNew">＋ 新增常用</button>'; };
+const setupChips = v => { const on = setupList(v); return [...CFG.setups, ...on.filter(s => !CFG.setups.includes(s))].map(s => `<button type="button" class="chip ${on.includes(s) ? 'on' : ''}" data-act="setupChip" data-v="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="setupNew">＋ 新增常用</button>'; };
 Object.assign(ACT, {
   setupChip(b) {
     const ta = b.closest('.fld').querySelector('textarea'), s = b.dataset.v, L = setupList(ta.value);
@@ -295,7 +295,7 @@ Object.assign(ACT, {
     const { v, data } = await dialog({ title: '新增常用進場依據', body: '<label>名稱<input name="t" maxlength="30" placeholder="例：OTE 回撤" autofocus></label>', buttons: [['ok', '新增並加入', 'pri']] });
     const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
     if (!CFG.setups.includes(t)) { CFG.setups.push(t); await saveCfg(); }
-    const box = $('.setchips'); if (!box) return; const ta = box.closest('.fld').querySelector('textarea');
+    const box = b.closest('.setchips'); if (!box) return; const ta = box.closest('.fld').querySelector('textarea');
     if (!setupList(ta.value).includes(t)) { ta.value = [...setupList(ta.value), t].join('、'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
     box.innerHTML = setupChips(ta.value);
   }
@@ -315,12 +315,12 @@ document.addEventListener('paste', e => {
 });
 
 /* 講者：常用名單點一下就填入，再點一次清掉 */
-const speakerChips = v => CFG.speakers.map(s => `<button type="button" class="chip ${s === v ? 'on' : ''}" data-act="speakerChip" data-v="${esc(s)}" aria-pressed="${s === v}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="speakerNew">＋ 新增常用</button>';
+const speakerChips = v => [...CFG.speakers, ...(v && !CFG.speakers.includes(v) ? [v] : [])].map(s => `<button type="button" class="chip ${s === v ? 'on' : ''}" data-act="speakerChip" data-v="${esc(s)}" aria-pressed="${s === v}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="speakerNew">＋ 新增常用</button>';
 Object.assign(ACT, {
   speakerChip(b) { const inp = b.closest('.fld').querySelector('input'); inp.value = inp.value === b.dataset.v ? '' : b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); b.closest('.setchips').innerHTML = speakerChips(inp.value); },
   async speakerNew(b) {
     const box = b.closest('.setchips'), inp = box.closest('.fld').querySelector('input');
-    const { v, data } = await dialog({ title: '新增常用講者', body: `<label>講者名稱<input name="t" maxlength="30" value="${esc(inp.value)}" autofocus></label>`, buttons: [['ok', '新增並填入', 'pri']] });
+    const { v, data } = await dialog({ title: '新增常用講者', body: `<label>講者名稱<input name="t" maxlength="30" autofocus></label>`, buttons: [['ok', '新增並填入', 'pri']] });
     const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
     if (!CFG.speakers.includes(t)) { CFG.speakers.push(t); await saveCfg(); }
     inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); box.innerHTML = speakerChips(t);
