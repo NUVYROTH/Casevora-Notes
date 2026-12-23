@@ -35,7 +35,8 @@ function fieldHTML(f) {
     case 'log': return `<div class="full" id="log">${logHTML(r)}</div>`;
     case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${rrText(r.f, f.k) || '<span class="muted">填好價位就會自動算</span>'}</output></div>`;
     default: {
-      const dl = f.suggest ? `<datalist id="dl_${f.k}">${suggestions(m, f.k).map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
+      const dl = f.suggest ? `<datalist id="dl_${f.k}">${[...new Set([...(f.people ? CFG.speakers : []), ...suggestions(m, f.k)])].map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
+      if (f.people) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用講者">${speakerChips(v)}</div><input type="text" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" aria-label="${esc(f.label)}" list="dl_${f.k}">${dl}</div>`;
       return wrap(`<input type="${f.type}" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${dl ? `list="dl_${f.k}"` : ''} ${f.type === 'date' ? 'max="9999-12-31"' : ''}>${dl}`) + (f.k === 'url' ? `<div class="full" id="yt">${ytHTML(v)}</div>` : '');
     }
   }
@@ -311,4 +312,17 @@ document.addEventListener('paste', e => {
   const typing = e.target.matches?.('input:not([type=file]),textarea'); if (typing && d.getData('text/plain').trim()) return;
   const g = (PASTE_G && $(`.fgroup[data-group="${CSS.escape(PASTE_G)}"]`)) || $$('.fgroup').find(x => $('.gadd', x)); if (!g) return;
   e.preventDefault(); addToGroup(g.dataset.group, imgs); toast(`已貼上 ${imgs.length} 張圖片`);
+});
+
+/* 講者：常用名單點一下就填入，再點一次清掉 */
+const speakerChips = v => CFG.speakers.map(s => `<button type="button" class="chip ${s === v ? 'on' : ''}" data-act="speakerChip" data-v="${esc(s)}" aria-pressed="${s === v}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="speakerNew">＋ 新增常用</button>';
+Object.assign(ACT, {
+  speakerChip(b) { const inp = b.closest('.fld').querySelector('input'); inp.value = inp.value === b.dataset.v ? '' : b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); b.closest('.setchips').innerHTML = speakerChips(inp.value); },
+  async speakerNew(b) {
+    const box = b.closest('.setchips'), inp = box.closest('.fld').querySelector('input');
+    const { v, data } = await dialog({ title: '新增常用講者', body: `<label>講者名稱<input name="t" maxlength="30" value="${esc(inp.value)}" autofocus></label>`, buttons: [['ok', '新增並填入', 'pri']] });
+    const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
+    if (!CFG.speakers.includes(t)) { CFG.speakers.push(t); await saveCfg(); }
+    inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); box.innerHTML = speakerChips(t);
+  }
 });

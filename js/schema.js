@@ -19,7 +19,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '直播資料', fields: [
         F('title', '直播標題', 'text', { full: 1, ph: '這場直播在講什麼？' }), F('url', 'YouTube 直播網址', 'url', { full: 1, ph: 'https://youtube.com/live/…' }),
-        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1 }), F('cat', '直播分類', 'cat')] },
+        F('date', '直播日期', 'date'), F('speaker', '直播主講者', 'text', { suggest: 1, people: 1, full: 1, ph: '點上面的常用講者，或自己打字' }), F('cat', '直播分類', 'cat')] },
       { id: 'points', title: '直播重點', fields: [F('points', '直播重點', 'rich', { main: 1, ph: '邊看邊記。可以貼上截圖、插入表格與連結。' })] },
       { id: 'trade', title: '盈虧比計算', fields: [F('trades', '盈虧比計算', 'trades')] },
       { id: 'mind', title: '個人心得', fields: [F('mind', '個人心得', 'rich', { main: 1, ph: '哪裡有收穫？哪裡不同意？' })] },
@@ -32,7 +32,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '課程資料', fields: [
         F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：09:00–12:00' }),
-        F('teacher', '講師姓名', 'text', { suggest: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
+        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1, ph: '點上面的常用講者，或自己打字' }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
         F('intro', '課程簡介', 'area', { full: 1 })] },
       { id: 'content', title: '第一部分：課程內容', fields: [F('chapters', '章節', 'chapters')] },
       { id: 'learn', title: '第二部分：學習重點', fields: [

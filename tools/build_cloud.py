@@ -48,4 +48,5 @@ sub('js/pages.js', "<section class=\"panel\"><h2>跨裝置同步</h2><p>尚未�
 # 雲端版不需要「請瀏覽器長期保留資料」
 sub('js/pages.js', "${kept || !navigator.storage?.persist ? '' : '<button class=\"btn\" data-act=\"persist\">請瀏覽器長期保留資料</button>'}", '')
 sub('js/pages.js', "${est ? `，這個網域約使用 ${showSize(est.usage || 0)}` : ''}。${kept ? '瀏覽器已答應長期保留資料。' : ''}", '。')
+sub('js/db.js', 'const DEF_SPEAKERS = [];', "const DEF_SPEAKERS = ['諾亞', '四代'];")
 print('built')

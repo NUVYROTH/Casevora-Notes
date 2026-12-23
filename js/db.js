@@ -5,7 +5,8 @@ const REC = new Map();            // 所有筆記（不含圖片原檔）的記�
 const OLD_TERMS = '1m、5m、15m、1H、4H、天圖、月線、FVG 失衡區、OB 訂單塊、BPR、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→', DEF_TERMS = '1m、5m、15m、1H、4H、天圖、月線、市場結構、FVG 失衡區、IFVG 反向價值缺口、OB 訂單塊、MB 緩解塊、RJB 拒絕塊、BPR 價格平衡區間、PDA、折價區、溢價區、流動性、日開、週開、昨日高點、昨日低點、亞洲盤、倫敦高點、倫敦低點、紐約高點、紐約低點、掃蕩、跌破、站上、觀察、→';
 const isChatSite = u => { try { return /(^|\.)(chatgpt\.com|openai\.com|claude\.ai|claude\.com|anthropic\.com|gemini\.google\.com|copilot\.microsoft\.com|perplexity\.ai|grok\.com)$/i.test(new URL(u).hostname); } catch (e) { return false; } };
 const DEF_SETUPS = ['CISD', '流動性獵取', '3m 結構改變', '看 4 分位'];
-const CFG = { setups: [...DEF_SETUPS], ticketPrefix: '', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'EURUSD、GBPUSD、USDJPY、黃金', terms: DEF_TERMS, aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
+const DEF_SPEAKERS = [];
+const CFG = { speakers: [...DEF_SPEAKERS], setups: [...DEF_SETUPS], ticketPrefix: '', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'EURUSD、GBPUSD、USDJPY、黃金', terms: DEF_TERMS, aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
 const DEVICE_ONLY = ['aiToken', 'lastBackup', 'lastChange']; // 不寫進備份檔
 let dbp;
 function openDB() {
@@ -61,6 +62,7 @@ async function loadAll() {
   if (CFG.aiUrl && isChatSite(CFG.aiUrl)) CFG.aiUrl = '';
   if (['CN', 'TR'].includes(CFG.ticketPrefix)) CFG.ticketPrefix = '';
   if (!Array.isArray(CFG.setups)) CFG.setups = [...DEF_SETUPS];
+  if (!Array.isArray(CFG.speakers)) CFG.speakers = [...DEF_SPEAKERS];
   for (const k in DEFAULT_CATS) if ([OLD_CATS[k], PREV_CATS[k]].some(o => o && JSON.stringify(CFG.cats?.[k]) === JSON.stringify(o))) CFG.cats[k] = [...DEFAULT_CATS[k]];
   REC.clear(); rs.forEach(r => REC.set(r.id, r));
 }
