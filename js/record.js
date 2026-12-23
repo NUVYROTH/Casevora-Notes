@@ -258,7 +258,7 @@ const ACT = {
   },
   async more() {
     const r = V.rec; await flush(); if (V.isNew) return toast('這筆還是空白的，先輸入內容再匯出', 'bad');
-    const { v } = await dialog({ title: titleOf(r), body: '<p>PDF 會開啟列印視窗，請在「目的地」選「另存為 PDF」。JSON 可以在另一台裝置匯入。</p>', buttons: [['del', '移到回收桶', 'danger'], ['json', '匯出 JSON'], ['pdf', '匯出 PDF', 'pri']] });
+    const { v } = await dialog({ title: titleOf(r), body: '<p>PDF 會直接下載。JSON 可以在另一台裝置匯入。</p>', buttons: [['del', '移到回收桶', 'danger'], ['json', '匯出 JSON'], ['pdf', '匯出 PDF', 'pri']] });
     if (v === 'pdf') exportPDF(V.rec); if (v === 'json') exportOne(V.rec); if (v === 'del') trashRecord(r.id);
   },
   async cfLoad() { V.dirty = false; const { type, id } = V.rec; REC.set(id, await dbGet('records', id)); openRecord(type, id); },

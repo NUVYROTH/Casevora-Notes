@@ -24,11 +24,10 @@ function docHTML(r) {
   }
   return `<article class="reader-doc">${out.join('')}</article>`;
 }
+/* 單筆 PDF 和清單勾選匯出用同一套做法，顏色、螢光標記、檔名才會一樣 */
 async function exportPDF(r) {
-  const p = $('#printRoot'), old = document.title; p.innerHTML = docHTML(r); $$('details', p).forEach(d => d.open = true);
-  await hydrate(p); await Promise.all($$('img', p).map(i => i.decode().catch(() => {})));
-  document.title = safeName((r.f.no && r.type === 'ticket' ? r.f.no + '_' : '') + titleOf(r));
-  const end = () => { document.title = old; p.innerHTML = ''; window.removeEventListener('afterprint', end); };
-  window.addEventListener('afterprint', end); window.print();
+  toast('PDF 製作中…');
+  try { download(await buildPdf([await recBlocks(r)]), expName([r]) + '.pdf'); toast('已匯出這筆紀錄（PDF）'); }
+  catch (e) { console.error('docexp', e); toast('匯出失敗，請再試一次', 'bad'); }
 }
-async function exportOne(r) { download(await buildBackup([r]), `Casevora-Notes_${safeName(titleOf(r))}.json`); toast('已匯出這筆紀錄'); }
+async function exportOne(r) { download(await buildBackup([r]), expName([r]) + '.json'); toast('已匯出這筆紀錄'); }
