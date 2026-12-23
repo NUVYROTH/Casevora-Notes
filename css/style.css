@@ -363,5 +363,5 @@ li>.figrow{margin-block:.5em .6em}
 .rich figure,.reader figure{float:none!important;clear:both}
 .rich>figure,.reader>figure,.rich li>figure,.reader li>figure{display:block}
 
-/* 筆記內文：標準 14px（跟著設定的文字大小一起變）；手機維持 16px，點進去才不會自動放大 */
-.rich,.reader{font-size:calc(var(--fs)*.875)}@media(max-width:820px){.rich{font-size:max(16px,1rem)}}
+/* 打出來的字（筆記內文、輸入框）：標準 15px（跟著設定的文字大小一起變）；手機維持 16px，點進去才不會自動放大 */
+.rich,.reader,input:not([type=checkbox],[type=radio]),textarea,select{font-size:calc(var(--fs)*.9375)}@media(max-width:820px){input:not([type=checkbox],[type=radio]),select,textarea,.rich{font-size:max(16px,1rem)}}
