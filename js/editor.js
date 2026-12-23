@@ -183,7 +183,7 @@ function listCmd(cmd) {
   if (n && n.isConnected) s.collapse(n, o);
 }
 const ED = {
-  block: v => document.execCommand('formatBlock', false, v), bold: () => document.execCommand('bold'), fs: v => fontStep(+v),
+  block: v => document.execCommand('formatBlock', false, v), bold: () => { document.execCommand('styleWithCSS', false, false); document.execCommand('bold'); }, fs: v => fontStep(+v),
   color: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, v); },
   mark: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, v); },
   clear: () => {
