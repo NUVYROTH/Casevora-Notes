@@ -197,7 +197,7 @@ function selectFig(f) {
   if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
   f.classList.add('sel'); const fim = $('img', f); if (fim && !fim.complete) fim.addEventListener('load', () => { if (FIG === f) selectFig(f); }, { once: true });
   const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
-  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="row">${f.parentElement?.classList.contains('figrow') ? '取消並排' : '並排'}</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
+  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="mark">🟥 框起來</button><button type="button" data-fg="row">${f.parentElement?.classList.contains('figrow') ? '取消並排' : '並排'}</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
   b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
@@ -264,6 +264,7 @@ document.addEventListener('click', async e => {
   if (k === 'zoom') return zoomIn(f);
   if (k === 'crop') return cropFig(f);
   if (k === 'row') return rowFig(f, ed);
+  if (k === 'mark') return markFig(f, ed);
   if (k === 'cut') return cutFig(f);
   if (k === 'swap') { const [x] = await storeFiles((await pickImages(false)).slice(0, 1), true); if (!x) return; f.dataset.fid = x.id; const im = $('img', f); im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f); }
   if (k === 'del') { selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }
@@ -316,6 +317,42 @@ document.addEventListener('drop', async e => {
 });
 
 /* 裁切：在圖片上拉一個框，只留框裡的部分（另存成新圖，原圖不改） */
+/* 在圖片上畫紅色或黃色的框：拉一下就畫一個框，存好後框會畫進圖片裡 */
+const MARK_COLORS = { red: ['紅色', '#e5232f'], yellow: ['黃色', '#ffd400'] };
+async function markFig(f, ed) {
+  const im = $('img', f); if (!im?.src) return toast('圖片還沒載入，等一下再試', 'bad');
+  const boxes = []; let color = 'red';
+  const { v } = await dialog({ title: '🟥 在圖上框起來', wide: true, buttons: [['ok', '存好', 'pri']],
+    body: `<p class="muted small">在圖片上<b>按住拖曳</b>就會畫出一個框，可以畫好幾個。先選顏色再畫。</p><div class="markbar"><span>顏色：</span>${Object.entries(MARK_COLORS).map(([k, c]) => `<button type="button" class="chip mkc ${k === 'red' ? 'on' : ''}" data-mkc="${k}" aria-pressed="${k === 'red'}"><i style="background:${c[1]}"></i>${c[0]}</button>`).join('')}<button type="button" class="btn sm" data-mk="undo">↶ 復原上一個框</button><button type="button" class="btn sm" data-mk="clear">全部清除</button><span class="mkn muted small">還沒畫框</span></div><div class="crop mark"><img src="${im.src}" alt="要畫框的圖片" draggable="false"></div>`,
+    onOpen(d) {
+      const wrap = $('.mark', d), pic = $('img', wrap), n = $('.mkn', d);
+      const lw = () => Math.max(3, Math.round(Math.max(pic.clientWidth, pic.clientHeight) * .006));
+      const draw = () => { $$('.mkbox', wrap).forEach(x => x.remove()); boxes.forEach(b => { const el = document.createElement('div'); el.className = 'mkbox'; Object.assign(el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%', borderColor: MARK_COLORS[b.c][1], borderWidth: lw() + 'px' }); wrap.append(el); }); n.textContent = boxes.length ? `已畫 ${boxes.length} 個框` : '還沒畫框'; };
+      d.addEventListener('click', e => {
+        const c = e.target.closest('[data-mkc]'); if (c) { color = c.dataset.mkc; $$('[data-mkc]', d).forEach(x => { x.classList.toggle('on', x === c); x.setAttribute('aria-pressed', x === c); }); return; }
+        const m = e.target.closest('[data-mk]'); if (!m) return; if (m.dataset.mk === 'undo') boxes.pop(); else boxes.length = 0; draw();
+      });
+      let M = null; const cl = (a) => Math.max(0, Math.min(1, a));
+      const pt = e => { const r = pic.getBoundingClientRect(); return { x: cl((e.clientX - r.left) / r.width), y: cl((e.clientY - r.top) / r.height) }; };
+      wrap.addEventListener('pointerdown', e => { e.preventDefault(); const p = pt(e); M = { p, b: { x: p.x, y: p.y, w: 0, h: 0, c: color } }; boxes.push(M.b); wrap.setPointerCapture(e.pointerId); draw(); });
+      wrap.addEventListener('pointermove', e => { if (!M) return; const p = pt(e); Object.assign(M.b, { x: Math.min(M.p.x, p.x), y: Math.min(M.p.y, p.y), w: Math.abs(p.x - M.p.x), h: Math.abs(p.y - M.p.y) }); draw(); });
+      const up = () => { if (M && (M.b.w < .01 || M.b.h < .01)) boxes.splice(boxes.indexOf(M.b), 1); M = null; draw(); };
+      wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+    } });
+  if (v !== 'ok' || !boxes.length) return;
+  try {
+    if (!im.complete || !im.naturalWidth) await new Promise((ok, no) => { im.onload = ok; im.onerror = no; });
+    const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, W, H); x.lineJoin = 'round';
+    const L = Math.max(3, Math.round(Math.max(W, H) * .006));
+    for (const b of boxes) { x.lineWidth = L; x.strokeStyle = MARK_COLORS[b.c][1]; x.strokeRect(b.x * W + L / 2, b.y * H + L / 2, Math.max(1, b.w * W - L), Math.max(1, b.h * H - L)); }
+    const old = await dbGet('files', f.dataset.fid).catch(() => null), type = old?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', blob = await new Promise(r => c.toBlob(r, type, .92));
+    if (!blob) throw new Error('no blob');
+    const [nf] = await storeFiles([new File([blob], type === 'image/png' ? '框選.png' : '框選.jpg', { type })], true); if (!nf) return;
+    f.dataset.fid = nf.id; im.removeAttribute('src'); im.dataset.fid = nf.id; await hydrate(f);
+    prepFigs(ed); edChanged(ed); selectFig(f); toast(`已在圖上畫好 ${boxes.length} 個框`);
+  } catch (e) { console.error('mark', e); toast('畫框失敗，請再試一次', 'bad'); }
+}
 async function cropFig(f) {
   const im = $('img', f); if (!im?.src) return toast('圖片還沒載入，等一下再試', 'bad');
   let B = { x: .1, y: .1, w: .8, h: .8 };

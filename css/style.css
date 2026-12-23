@@ -352,3 +352,9 @@ html.sidemini #side nav .n-quick{justify-content:center;padding-inline:0}html.si
 .figrow>figure,.rich .figrow>figure,.reader .figrow>figure{float:none!important;margin:0!important;min-width:0}
 li>.figrow{margin-block:.5em .6em}
 @media(max-width:600px){.figrow>figure{width:100%!important}}
+
+/* 在圖上框起來 */
+.markbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+.markbar .mkc{display:inline-flex;align-items:center;gap:6px}.markbar .mkc i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.markbar .mkc.on{outline:3px solid var(--ink);outline-offset:1px}
+.mark{cursor:crosshair}.mkbox{position:absolute;border-style:solid;box-sizing:border-box;pointer-events:none;border-radius:2px}
