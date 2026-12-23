@@ -19,6 +19,7 @@ const figHTML = x => `<figure data-fid="${x.id}" data-w="100" data-align="center
 function mountRich(root) { $$('.rich', root).forEach(el => { cleanEmptyLists(el); prepFigs(el); hydrate(el); }); }
 /* 打開筆記時，把空的清單項目（只剩一個點點或編號）拿掉 */
 const liEmpty = li => !li.textContent.trim() && !$('img,figure,table', li);
+function figGone(li) { if (!li || !li.isConnected || !liEmpty(li) || $('ol,ul', li)) return; const L = li.parentElement; li.remove(); if (L && !L.children.length) L.remove(); }
 function cleanEmptyLists(ed) { $$('li', ed).forEach(li => { if (liEmpty(li) && !$('ol,ul', li)) li.remove(); }); $$('ol,ul', ed).forEach(l => { if (!l.children.length) l.remove(); }); }
 /* 清單裡的圖片：圖片放在那一項裡面，編號才會連續（1. 文字＋圖片，下一項是 2.） */
 function mergeSplitLists(ed) {
@@ -42,12 +43,12 @@ function liftFigs(ed) {
 /* 清單項目裡的圖片一律放在那一項的文字後面（子清單前面），畫面才會是「1. 文字 → 圖片 → 2.」 */
 const liInline = n => n.nodeType === 3 ? !!n.nodeValue.trim() : n.nodeType === 1 && !/^(FIGURE|OL|UL|P|DIV|TABLE|ASIDE|BR)$/.test(n.tagName);
 function figsAfterText(li) {
-  const kids = [...li.childNodes], figs = kids.filter(n => n.nodeName === 'FIGURE' || n.classList?.contains('figrow')); if (!figs.length) return;
-  const sub = kids.find(n => /^(OL|UL)$/.test(n.nodeName)), head = sub ? kids.slice(0, kids.indexOf(sub)) : kids;
-  let last = null; head.forEach(n => { if (liInline(n)) last = n; });
-  if (!last || figs.every(f => kids.indexOf(f) > kids.indexOf(last))) return;
-  let at = last; while (at.nextSibling && at.nextSibling.nodeName === 'BR') at = at.nextSibling;
-  at.after(...figs);
+  const isFig = n => n.nodeName === 'FIGURE' || n.classList?.contains('figrow');
+  const kids = [...li.childNodes].filter(n => !(n.nodeType === 3 && !n.nodeValue.trim()) && n.nodeName !== 'BR');
+  const lead = []; let k = 0; while (k < kids.length && isFig(kids[k])) lead.push(kids[k++]);
+  if (!lead.length || k >= kids.length || !liInline(kids[k])) return;
+  let at = kids[k]; while (at.nextSibling && (liInline(at.nextSibling) || at.nextSibling.nodeName === 'BR' || (at.nextSibling.nodeType === 3 && !at.nextSibling.nodeValue.trim()))) at = at.nextSibling;
+  at.after(...lead);
 }
 /* 並排：把圖片放進同一列（div.figrow）。按「並排」會跟前一張圖排在一起，每張自動變成一樣寬 */
 function fixRows(ed) {
@@ -260,7 +261,7 @@ document.addEventListener('keydown', e => {
   if (!FIG || !['Delete', 'Backspace'].includes(e.key) || e.target.closest?.('figcaption,input,textarea')) return;
   const ed = FIG.closest('.rich'); if (!ed || document.activeElement !== ed) return;
   const sel = getSelection(); if (sel.rangeCount && !sel.getRangeAt(0).collapsed) return;
-  e.preventDefault(); const f = FIG; selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); edChanged(ed);
+  e.preventDefault(); const f = FIG, li0 = f.closest('li'); selectFig(null); f.remove(); figGone(li0); toast('已從筆記刪除圖片'); prepFigs(ed); edChanged(ed);
 });
 addEventListener('resize', () => { if (FIG) selectFig(FIG); });
 /* 清單：有圖片的那一項按 Enter，直接開下一項（圖片留在原本那一項）；Tab 縮排、Shift+Tab 退回 */
@@ -269,7 +270,7 @@ document.addEventListener('keydown', e => {
   const ed = e.target.closest?.('.rich'); if (!ed || e.target.closest('figcaption')) return;
   const sel = getSelection(); if (!sel.rangeCount) return; const li = caretEl()?.closest('li'); if (!li || !ed.contains(li)) return;
   if (e.key === 'Tab') { e.preventDefault(); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); return edChanged(ed); }
-  if (e.shiftKey || !$(':scope>figure', li)) return;
+  if (e.shiftKey || !$(':scope>figure,:scope>.figrow', li)) return;
   const r = sel.getRangeAt(0); if (!r.collapsed) return;
   const after = document.createRange(); after.setStart(r.endContainer, r.endOffset); after.setEndAfter(li.lastChild);
   const rest = after.cloneContents(); $$('figure', rest).forEach(f => f.remove());
@@ -285,7 +286,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-fg]'); if (!b || !FIG) return;
-  const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg;
+  const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg, li0 = f.closest('li');
   if (k === 'w' || k === 'align') f.dataset[k] = b.dataset.v;
   if (k === 'up' || k === 'down') { const r = moveFig(f, ed, k === 'up' ? -1 : 1); if (!r) return toast(k === 'up' ? '已經在最上面了' : '已經在最下面了'); }
   if (k === 'zoom') return zoomIn(f);
@@ -294,7 +295,8 @@ document.addEventListener('click', async e => {
   if (k === 'mark') return markFig(f, ed);
   if (k === 'cut') return cutFig(f);
   if (k === 'swap') { const [x] = await storeFiles((await pickImages(false)).slice(0, 1), true); if (!x) return; f.dataset.fid = x.id; const im = $('img', f); im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f); }
-  if (k === 'del') { selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }
+  if (k === 'del') { selectFig(null); f.remove(); figGone(li0); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }
+  if (li0 && li0 !== f.closest('li')) figGone(li0);
   prepFigs(ed); edChanged(ed); selectFig(f);
 });
 
@@ -337,7 +339,7 @@ document.addEventListener('drop', async e => {
   e.preventDefault();
   if (ed) {
     let ref = null; for (const c of ed.children) { if (c === DRAG) continue; const r = c.getBoundingClientRect(); if (r.top + r.height / 2 < e.clientY) ref = c; }
-    if (DRAG) { const from = DRAG.closest('.rich'); selectFig(null); ref ? ref.after(DRAG) : ed.prepend(DRAG); prepFigs(ed); edChanged(ed); if (from !== ed) edChanged(from); }
+    if (DRAG) { const from = DRAG.closest('.rich'), li0 = DRAG.closest('li'); selectFig(null); ref ? ref.after(DRAG) : ed.prepend(DRAG); figGone(li0); prepFigs(ed); edChanged(ed); if (from !== ed) edChanged(from); }
     else insertImages(fs, ed, ref);
   } else if (fs.length) { const g = e.target.closest?.('.fgroup'); if (g && $('.gadd', g)) addToGroup(g.dataset.group, fs); }
   DRAG = null;
@@ -433,7 +435,7 @@ const cutKeep = h => { try { h ? localStorage.setItem(CUT_KEY, h) : localStorage
 function cutFig(f) {
   const ed = f.closest('.rich'), c = f.cloneNode(true); c.classList.remove('sel'); c.removeAttribute('contenteditable'); c.removeAttribute('draggable'); $('img', c)?.removeAttribute('src');
   CUT_FIG = sanitize(c.outerHTML); cutKeep(CUT_FIG); CUT_FROM = { ed, prev: f.previousElementSibling }; navigator.clipboard?.writeText(CUT_MARK).catch(() => {});
-  selectFig(null); f.remove(); prepFigs(ed); edChanged(ed); cutBar(); toast('已剪下圖片：點到要放的地方，按 Ctrl+V 或「貼到游標位置」');
+  const li0 = f.closest('li'); selectFig(null); f.remove(); figGone(li0); prepFigs(ed); edChanged(ed); cutBar(); toast('已剪下圖片：點到要放的地方，按 Ctrl+V 或「貼到游標位置」');
 }
 let CUT_FROM = null;
 /* 剪下後在編輯框上方顯示一條提示列：貼到游標位置／放回原處（萬一忘了貼，圖片也不會不見） */
@@ -529,4 +531,40 @@ document.addEventListener('keydown', e => {
   if (to && /^(OL|UL)$/.test(to.tagName)) to = e.key === 'Backspace' ? to.lastElementChild : to.firstElementChild;
   if (to && ed.contains(to)) { const r = document.createRange(); r.selectNodeContents(to); r.collapse(e.key === 'Backspace' ? false : true); sel.removeAllRanges(); sel.addRange(r); }
   prepFigs(ed); edChanged(ed);
+});
+
+const isFigN = n => n && (n.nodeName === 'FIGURE' || n.classList?.contains('figrow'));
+const blankN = n => n && ((n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) || n.nodeName === 'BR');
+function nearFig(r, back) { // 游標正旁邊是不是圖片（跳過空白）
+  let n = r.startContainer, o = r.startOffset;
+  if (n.nodeType === 3) { const t = back ? n.nodeValue.slice(0, o) : n.nodeValue.slice(o); if (t.replace(/\u200b/g, '').trim()) return null; }
+  else { const c = back ? n.childNodes[o - 1] : n.childNodes[o]; if (c) { let x = c; while (blankN(x)) x = back ? x.previousSibling : x.nextSibling; return isFigN(x) ? x : null; } }
+  let x = n.nodeType === 3 ? n : null, up = n.nodeType === 3 ? n : n;
+  while (up && !(up.nodeType === 1 && (up.matches('li,p,h2,h3,td,th') || up.classList.contains('rich')))) {
+    x = back ? up.previousSibling : up.nextSibling; while (blankN(x)) x = back ? x.previousSibling : x.nextSibling;
+    if (x) return isFigN(x) ? x : null; up = up.parentNode;
+  }
+  return null;
+}
+document.addEventListener('keydown', e => {
+  if (!['Backspace', 'Delete'].includes(e.key) || e.isComposing || FIG || e.defaultPrevented) return;
+  const ed = e.target.closest?.('.rich'); if (!ed || e.target.closest('figcaption')) return;
+  const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return; const r = sel.getRangeAt(0), back = e.key === 'Backspace';
+  const blk = caretEl()?.closest('li,p,h2,h3'); if (!blk || !ed.contains(blk)) return;
+  const pre = document.createRange(); pre.selectNodeContents(blk); back ? pre.setEnd(r.startContainer, r.startOffset) : pre.setStart(r.startContainer, r.startOffset);
+  const frag = pre.cloneContents(), atEdge = !frag.textContent.replace(/\u200b/g, '').trim() && !$('img,figure', frag);
+  if (back && atEdge && blk.tagName === 'LI') { // 這一號的最前面按 Backspace：前一號最後是圖片 → 拿掉編號，字接在前一號圖片下面
+    const prev = blk.previousElementSibling; if (!prev) return;
+    let last = prev.lastChild; while (last && (blankN(last) || /^(OL|UL)$/.test(last.nodeName))) last = last.previousSibling;
+    if (!isFigN(last)) return;
+    e.preventDefault(); const sub = [...prev.children].find(n => /^(OL|UL)$/.test(n.tagName));
+    const first = blk.firstChild, mv = [...blk.childNodes]; sub ? sub.before(...mv) : prev.append(...mv); blk.remove();
+    const c = document.createRange(); first && first.nodeType === 3 ? c.setStart(first, 0) : first ? c.setStartBefore(first) : c.selectNodeContents(prev); c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+    return edChanged(ed);
+  }
+  const f = nearFig(r, back) || (atEdge && blk.tagName !== 'LI' ? (back ? blk.previousElementSibling : blk.nextElementSibling) : null);
+  if (!isFigN(f)) return;
+  e.preventDefault();
+  if (!blk.textContent.trim() && !$('img', blk) && blk.tagName !== 'LI' && ed.children.length > 1) { const nx = blk.nextElementSibling; blk.remove(); if (nx && !isFigN(nx)) caretIn(nx); return edChanged(ed); }
+  toast('要刪圖片：點一下圖片，再按「刪除」');
 });
