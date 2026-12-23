@@ -4,15 +4,15 @@ const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['cla
 const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} title="${t}"><span aria-hidden="true">${i}</span><b>${t}</b></a>`;
-  $('#side').innerHTML = `<button type="button" class="sidetog" data-act="toggleSide" aria-label="收起或展開選單" title="收起／展開選單"><span aria-hidden="true">☰</span><b>收起選單</b></button><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
+  $('#side').innerHTML = `<a class="sbrand" href="#/home" title="Casevora-Notes 首頁"><img data-pet src="${petSrc()}" alt="" width="56" height="56"><span><b>Casevora-Notes</b><small>外匯交易學習筆記</small></span></a><button type="button" class="sidetog" data-act="toggleSide" aria-label="收起或展開選單" title="收起／展開選單"><span aria-hidden="true">☰</span><b>收起選單</b></button><nav>${NAV.map(a).join('')}</nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
   $('#pills').innerHTML = [...NAV, ...NAV2].map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`).join('');
   $('#pills .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.querySelectorAll('img[data-pet]').forEach(i => { i.src = petSrc(); });
   $('#bottom').innerHTML = NAV.map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}"><span aria-hidden="true">${i}</span>${t.slice(0, 2)}</a>`).join('') + '<button data-act="openSide"><span aria-hidden="true">☰</span>更多</button>';
 }
 Object.assign(ACT, { openSide() { document.body.classList.add('side'); }, closeSide() { document.body.classList.remove('side'); },
-  toggleSide() { if (matchMedia('(max-width:820px)').matches) return ACT.closeSide(); const m = document.body.classList.toggle('mini'); try { localStorage.setItem('casevoraNotes_side', m ? 'mini' : ''); } catch (e) { /* 存不了就只這次 */ } } });
-try { if (localStorage.getItem('casevoraNotes_side') === 'mini') document.body.classList.add('mini'); } catch (e) { /* 無痕模式 */ }
+  toggleSide() { if (matchMedia('(max-width:820px)').matches) return ACT.closeSide(); const m = document.documentElement.classList.toggle('sidemini'); try { localStorage.setItem('casevoraNotes_side', m ? 'mini' : ''); } catch (e) { /* 存不了就只這次 */ } } });
+try { if (localStorage.getItem('casevoraNotes_side') === 'mini') document.documentElement.classList.add('sidemini'); } catch (e) { /* 無痕模式 */ }
 let turn = 0, shown = '';
 async function route() {
   const my = ++turn; await flush();

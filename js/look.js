@@ -20,21 +20,29 @@ const FONTS = {
 const LOOK_KEY = 'casevoraNotes_look';
 const LOOK = (() => {
   let o = {}; try { o = JSON.parse(localStorage.getItem(LOOK_KEY)) || {}; } catch (e) { o = {}; }
-  return { theme: THEMES[o.theme] ? o.theme : 'sakura', font: FONTS[o.font] ? o.font : 'seto' };
+  const n = (v, d, lo, hi) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : d;
+  return { theme: THEMES[o.theme] ? o.theme : 'sakura', font: FONTS[o.font] ? o.font : 'seto', veil: n(o.veil, 30, 0, 90), clear: n(o.clear, 20, 0, 80) };
 })();
+const BG_KEY = 'casevoraNotes_bg';
+let BGIMG = ''; try { BGIMG = localStorage.getItem(BG_KEY) || ''; } catch (e) { BGIMG = ''; }
+if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(BGIMG)) BGIMG = '';
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
 const petSrc = (k = LOOK.theme) => `icons/pets/${k}.webp`;
 function addCSS(id, href) { if (document.getElementById(id)) return; const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
 function paintLook() {
   const T = THEMES[LOOK.theme], F = FONTS[LOOK.font], st = document.documentElement.style;
   [['--ground', T.bg], ['--ink', T.ink], ['--soft', T.muted], ['--line', T.line], ['--brand', T.brand], ['--brand-d', T.brandD], ['--brand-soft', T.soft], ['--tint', T.tint], ['--hd1', T.hd1], ['--hd2', T.hd2], ['--hdink', T.hdInk || '#fff'], ['--font', F.css]].forEach(([k, v]) => st.setProperty(k, v));
+  st.setProperty('--ground-rgb', rgbOf(T.bg)); st.setProperty('--veil', (LOOK.veil / 100).toFixed(2)); st.setProperty('--cardA', (1 - LOOK.clear / 100).toFixed(2));
+  if (BGIMG) st.setProperty('--bgimg', `url("${BGIMG}")`); else st.removeProperty('--bgimg');
+  document.documentElement.classList.toggle('hasbg', !!BGIMG);
   if (F.local) addCSS('lf-' + LOOK.font, F.local);
   if (F.gf) addCSS('gf-' + LOOK.font, `https://fonts.googleapis.com/css2?family=${F.gf}&display=swap`);
   const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = T.brand;
   document.querySelectorAll('img[data-pet]').forEach(i => { i.src = petSrc(); });
 }
 function setLook(k, v) {
-  if (!(k === 'theme' ? THEMES : FONTS)[v]) return;
-  LOOK[k] = v; try { localStorage.setItem(LOOK_KEY, JSON.stringify(LOOK)); } catch (e) { /* 無痕模式存不了，這次仍會套用 */ }
+  if (k === 'veil' || k === 'clear') LOOK[k] = Math.round(+v) || 0; else if (!(k === 'theme' ? THEMES : FONTS)[v]) return; else LOOK[k] = v;
+  try { localStorage.setItem(LOOK_KEY, JSON.stringify(LOOK)); } catch (e) { /* 無痕模式存不了，這次仍會套用 */ }
   paintLook();
 }
 /* 設定頁的字體預覽：霞鶩文楷、芫荽手寫沒有本機預覽檔，只抓數字的小字型 */
