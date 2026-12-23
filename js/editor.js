@@ -132,21 +132,53 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-ed]');
   if (b) { if (!restore()) return; const k = b.dataset.ed; if (/[+-]$/.test(k)) tableOp(k); else { ED[k](b.dataset.v); edChanged(CUR); } return; }
   const f = e.target.closest('.rich figure');
-  if (f && !e.target.closest('figcaption')) selectFig(f); else if (!e.target.closest('#figbar,dialog')) selectFig(null);
+  if (f && !e.target.closest('figcaption')) selectFig(f); else if (!e.target.closest('#figbar,dialog,.figgrip')) selectFig(null);
 });
 document.addEventListener('dblclick', e => { const f = e.target.closest('.rich figure'); if (f && e.target.tagName === 'IMG') zoomIn(f); });
 const zoomIn = f => { const all = $$('figure', f.closest('.rich,.reader')).filter(x => x.dataset.fid).map(x => ({ id: x.dataset.fid, caption: $('figcaption', x)?.textContent || '', el: x })); lightbox(all, Math.max(0, all.findIndex(x => x.el === f))); };
 
 /* 圖片工具列：大小、位置、搬移、替換、刪除 */
 function selectFig(f) {
-  if (FIG) FIG.classList.remove('sel'); $('#figbar')?.remove(); FIG = f; if (!f) return;
+  if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
   f.classList.add('sel');
   const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
   b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
   b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
+  /* 右下角拉把：按住拖曳就能自己調大小 */
+  const g = document.createElement('span'); g.className = 'figgrip'; g.contentEditable = 'false'; g.title = '按住拖曳調整圖片大小'; g.setAttribute('aria-hidden', 'true');
+  f.closest('.richwrap').append(g); placeGrip(f, g);
 }
+function placeGrip(f, g = $('.figgrip')) {
+  if (!g || !f.isConnected) return; const w = f.closest('.richwrap').getBoundingClientRect(), im = $('img', f) || f, r = im.getBoundingClientRect();
+  g.style.left = (r.right - w.left - 11) + 'px'; g.style.top = (r.bottom - w.top - 11) + 'px';
+}
+/* 拖曳調整大小：以 5% 為一格，最小 10%、最大 100% */
+let GRIP = null;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.figgrip'); if (!g || !FIG) return;
+  e.preventDefault(); const ed = FIG.closest('.rich'), cs = getComputedStyle(ed);
+  GRIP = { f: FIG, x: e.clientX, w0: FIG.getBoundingClientRect().width, cw: ed.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), k: FIG.dataset.align === 'center' && FIG.dataset.w !== '100' ? 2 : FIG.dataset.align === 'right' ? -1 : 1 };
+  g.setPointerCapture?.(e.pointerId); $('#figbar')?.classList.add('dim'); document.documentElement.classList.add('resizing');
+});
+document.addEventListener('pointermove', e => {
+  if (!GRIP) return; const { f, x, w0, cw, k } = GRIP;
+  const pct = Math.max(10, Math.min(100, Math.round((w0 + (e.clientX - x) * k) / cw * 20) * 5));
+  if (f.dataset.w !== String(pct)) { f.dataset.w = String(pct); if (pct === 100) f.dataset.align = 'center'; }
+  const g = $('.figgrip'); if (g) { g.dataset.pct = pct + '%'; placeGrip(f, g); }
+});
+const endGrip = () => { if (!GRIP) return; const f = GRIP.f; GRIP = null; document.documentElement.classList.remove('resizing'); const ed = f.closest('.rich'); if (ed) { prepFigs(ed); edChanged(ed); } selectFig(f); };
+document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
+/* 圖片被刪掉（按刪除、Backspace、復原）時，工具列和拉把一起收掉 */
+new MutationObserver(() => { if (FIG && !FIG.isConnected) selectFig(null); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('keydown', e => {
+  if (!FIG || !['Delete', 'Backspace'].includes(e.key) || e.target.closest?.('figcaption,input,textarea')) return;
+  const ed = FIG.closest('.rich'); if (!ed || document.activeElement !== ed) return;
+  const sel = getSelection(); if (sel.rangeCount && !sel.getRangeAt(0).collapsed) return;
+  e.preventDefault(); const f = FIG; selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); edChanged(ed);
+});
+addEventListener('resize', () => { if (FIG) selectFig(FIG); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-fg]'); if (!b || !FIG) return;
   const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg;

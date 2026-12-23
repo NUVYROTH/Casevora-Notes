@@ -277,3 +277,12 @@ input[type=range]{width:100%;min-height:0;padding:0;border:0;background:none;acc
 .skpi{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
 .lc{max-height:300px}
 .expdlg .opt{border:0;background:none;padding:3px 0;min-height:0;margin:2px 0;box-shadow:none}.expdlg fieldset:nth-of-type(2) .opt{display:inline-flex;margin-right:18px}.expdlg select{width:auto}.expdlg fieldset p{margin:6px 0 0}
+
+/* 圖片自由大小（10%～100%，每 5% 一格）與右下角拉把 */
+figure[data-w="10"]{width:10%!important}figure[data-w="15"]{width:15%!important}figure[data-w="20"]{width:20%!important}figure[data-w="25"]{width:25%!important}figure[data-w="30"]{width:30%!important}figure[data-w="35"]{width:35%!important}figure[data-w="40"]{width:40%!important}figure[data-w="45"]{width:45%!important}figure[data-w="50"]{width:50%!important}figure[data-w="55"]{width:55%!important}figure[data-w="60"]{width:60%!important}figure[data-w="65"]{width:65%!important}figure[data-w="70"]{width:70%!important}figure[data-w="75"]{width:75%!important}figure[data-w="80"]{width:80%!important}figure[data-w="85"]{width:85%!important}figure[data-w="90"]{width:90%!important}figure[data-w="95"]{width:95%!important}
+figure:not([data-w="100"]){min-width:80px}
+.figgrip{position:absolute;z-index:11;width:22px;height:22px;border-radius:50%;background:var(--brand);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
+.figgrip::after{content:attr(data-pct);position:absolute;right:26px;bottom:24px;background:var(--ink);color:#fff;font-size:.8rem;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.figgrip:not([data-pct])::after{display:none}
+#figbar.dim{opacity:.25;pointer-events:none}
+html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}

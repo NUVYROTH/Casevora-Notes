@@ -69,7 +69,7 @@ function sanitize(html, info = {}) {
       }
       if (t === 'IMG' || t === 'FIGURE') el.dataset.fid = n.dataset.fid;
       if (t === 'FIGURE') {
-        el.dataset.w = ['25', '50', '75', '100'].includes(n.dataset.w) ? n.dataset.w : '100';
+        el.dataset.w = /^(1[0-9]|[2-9][0-9]|100)$/.test(n.dataset.w || '') && +n.dataset.w % 5 === 0 ? n.dataset.w : '100';
         el.dataset.align = ['left', 'center', 'right'].includes(n.dataset.align) ? n.dataset.align : 'center';
       }
       if (t === 'OL') { const v = parseInt(n.getAttribute('start'), 10); if (v > 1 && v < 1000) el.setAttribute('start', v); }

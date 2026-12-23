@@ -34,6 +34,9 @@ const pasteStep = (n, title, where) => gStep(n, title, gC(gR(`${gB('＋ 上傳�
 
 const grpStep = (n, m) => gStep(n, '依年、月、週分組，匯出', gC(gR(`${gIn('不分組 ▾')}${gIn('依月分組 ▾', 1)}${gN(1)}`) + gR(`<b class="gx-s" style="color:var(--ink)">📅 2026 年 12 月（5）</b>`) + gR(`${gB('⬇ 匯出', { hl: 1, n: 2 })}${gB('＋ 新增' + m, { dk: 1 })}`)),
   `<p>展開「篩選與排序」，「分組」選<b>依年、依月或依週</b>${gN(1)}，清單會照日期分成一段一段，每段標題寫幾筆。</p><p>按右上角「⬇ 匯出」${gN(2)}可以選期間、要哪幾種、依年／月／週分類、要不要含內文，下載 <b>Excel</b> 或備份檔。詳細看「統計分析」的說明。</p>`);
+const imgStep = n => gStep(n, '調整筆記裡的圖片', gC(gR(`${gB('小')}${gB('中')}${gB('大', { hl: 1 })}${gB('滿版')}${gB('靠左')}${gB('刪除', { rd: 1 })}${gN(1)}`) + gR(`<span class="gx-ph" style="flex:1;height:46px;position:relative"><span style="position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 0 0 2px var(--gold)"></span></span>${gN(2)}<span class="gx-s">65%</span>`)),
+  `<p>點一下筆記裡的圖片，上面會出現工具列${gN(1)}：小、中、大、滿版、靠左／置中／靠右、上移下移、放大看、替換、刪除。</p><p>想要剛好的大小，<b>按住圖片右下角的圓點${gN(2)}往左右拖</b>，旁邊會顯示目前幾 %，放開就存好（每 5% 一格，最小 10%）。</p><p class="muted small">選到圖片時按 Delete 或 Backspace 也能刪除；刪掉後工具列會自動收起。</p>`);
+
 const GUIDES = {
   home: { t: '首頁使用說明', steps: () => [
     gStep(1, '看數字卡', gC(gR(`${gK(2, '直播筆記')}${gK(1, '持倉中', 'b')}${gK('60%', '勝率', 'ok')}${gN(1)}`)),
@@ -97,15 +100,17 @@ const GUIDES = {
       `<p>看完直播想做的事（例：回測某個進場方式、下週要看的價位）寫在這裡${gN(1)}，按 Enter 新增，做完打勾。</p><p class="muted small">還沒打勾的會列在首頁。用不到可以不寫。</p>`),
     gStep(6, '逐字稿與 AI 整理', gC(gR(gIn('貼上逐字稿', 1)) + gR(`${gB('✨ AI 整理', { hl: 1, n: 1 })}${gB('📋 複製', { n: 2 })}`)),
       `<p>到 YouTube 影片說明欄按「顯示逐字稿」，複製後貼進來。</p><p>按「✨ AI 整理」${gN(1)}，網站會把逐字稿和筆記組成一段提示詞；按「複製」${gN(2)}，貼到 ChatGPT 或 Claude 的對話框，再把它整理好的內容貼回筆記。</p>`),
-    saveStep(7)
+    imgStep(7),
+    saveStep(8)
   ] },
   rec_class: { t: '上課筆記使用說明', steps: () => [
     gStep(1, '填課程資料', gC(gR(gIn('課程名稱：SMC 基礎第 3 堂', 1)) + gR(`${gIn('2026/12/23')}${gIn('分類 ▾')}${gN(1)}`)),
       `<p>填課程名稱、日期，講師點常用講者就會填入，選分類${gN(1)}。日期欄空著時點一下會先帶今天。</p>`),
     gStep(2, '寫上課重點', gC(gDash('📋 點進「上課重點」，再按 Ctrl+V 貼上') + gR(`${gB('標題')}${gB('• 清單')}${gB('▦ 表格')}${gN(1)}`)),
       `<p>重點寫在「上課重點」。工具列${gN(1)}可以設定標題、顏色、清單、表格；截圖可以直接 <b>Ctrl+V</b> 貼進來。</p>`),
-    pasteStep(3, '放課程截圖、講義', '圖片欄'),
-    saveStep(4)
+    imgStep(3),
+    pasteStep(4, '放課程截圖、講義', '圖片欄'),
+    saveStep(5)
   ] },
   rec_ticket: { t: '交易單使用說明', note: ['盈虧比、手數的計算只供記錄與比較，不是買賣建議。'], steps: () => [
     gStep(1, '基本資料', gC(gR(`${gIn('20261223-001')}${gIn('日內 ▾', 1)}${gN(1)}`) + gR(`${gB('做多')}${gB('做空', { dk: 1, n: 2 })}${gIn('USDJPY')}`)),
@@ -121,7 +126,8 @@ const GUIDES = {
       `<p>出場後填出場價，選結果${gN(1)}，會算出實際盈虧比${gN(2)}。「出場截圖」一樣可以 Ctrl+V 貼上。</p>`),
     gStep(7, '交易檢討', gC(gR(gIn('做對的地方', 1)) + gR(gIn('做錯的地方')) + gR(gIn('下次要改進'))),
       `<p>寫下做對、做錯和下次要改進的地方，複習時最有用。</p>`),
-    saveStep(8)
+    imgStep(8),
+    saveStep(9)
   ] },
   data: { t: '資料與備份使用說明', steps: () => [
     gStep(1, '下載備份', gC(gR(`${gB('下載備份', { dk: 1, hl: 1, n: 1 })}`)),
