@@ -140,7 +140,7 @@ const zoomIn = f => { const all = $$('figure', f.closest('.rich,.reader')).filte
 /* 圖片工具列：大小、位置、搬移、替換、刪除 */
 function selectFig(f) {
   if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
-  f.classList.add('sel');
+  f.classList.add('sel'); const fim = $('img', f); if (fim && !fim.complete) fim.addEventListener('load', () => { if (FIG === f) selectFig(f); }, { once: true });
   const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
   b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
@@ -295,11 +295,32 @@ async function cropFig(f) {
 let CUT_FIG = ''; const CUT_MARK = '〔Casevora-Notes 剪下的圖片〕';
 function cutFig(f) {
   const ed = f.closest('.rich'), c = f.cloneNode(true); c.classList.remove('sel'); c.removeAttribute('contenteditable'); c.removeAttribute('draggable'); $('img', c)?.removeAttribute('src');
-  CUT_FIG = sanitize(c.outerHTML); navigator.clipboard?.writeText(CUT_MARK).catch(() => {});
-  selectFig(null); f.remove(); prepFigs(ed); edChanged(ed); toast('已剪下圖片：點到要放的地方，按 Ctrl+V 貼上');
+  CUT_FIG = sanitize(c.outerHTML); CUT_FROM = { ed, prev: f.previousElementSibling }; navigator.clipboard?.writeText(CUT_MARK).catch(() => {});
+  selectFig(null); f.remove(); prepFigs(ed); edChanged(ed); cutBar(); toast('已剪下圖片：點到要放的地方，按 Ctrl+V 或「貼到游標位置」');
 }
+let CUT_FROM = null;
+/* 剪下後在編輯框上方顯示一條提示列：貼到游標位置／放回原處（萬一忘了貼，圖片也不會不見） */
+function cutBar() {
+  $$('.cutbar').forEach(x => x.remove()); if (!CUT_FIG || !CUT_FROM?.ed?.isConnected) return;
+  const b = document.createElement('div'); b.className = 'cutbar'; b.contentEditable = 'false';
+  b.innerHTML = '<span>✂️ 已剪下 1 張圖片</span><button type="button" class="btn pri" data-cut="paste">貼到游標位置</button><button type="button" class="btn" data-cut="back">放回原處</button>';
+  CUT_FROM.ed.closest('.richwrap').prepend(b);
+}
+document.addEventListener('mousedown', e => { if (e.target.closest('.cutbar button')) e.preventDefault(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-cut]'); if (!b || !CUT_FIG) return;
+  const ed = CUT_FROM.ed;
+  if (b.dataset.cut === 'back') {
+    const t = document.createElement('div'); t.innerHTML = CUT_FIG; const fig = t.firstElementChild;
+    const prev = CUT_FROM.prev; prev && prev.isConnected && prev.parentNode === ed ? prev.after(fig) : ed.prepend(fig);
+    CUT_FIG = ''; prepFigs(ed); await hydrate(ed); edChanged(ed); cutBar(); return toast('圖片放回原處了');
+  }
+  const sel = getSelection(), target = sel.rangeCount && sel.anchorNode && sel.anchorNode.parentElement?.closest('.rich');
+  if (!target) { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+  pasteCutFig(target || ed);
+});
 async function pasteCutFig(ed) {
-  document.execCommand('insertHTML', false, CUT_FIG + '<p><br></p>'); CUT_FIG = '';
+  document.execCommand('insertHTML', false, CUT_FIG + '<p><br></p>'); CUT_FIG = ''; cutBar();
   prepFigs(ed); await hydrate(ed); edChanged(ed); toast('已貼上圖片');
 }
 document.addEventListener('keydown', e => {

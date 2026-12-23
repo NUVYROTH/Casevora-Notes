@@ -310,3 +310,5 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .qthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.qthumbs:empty{display:none}.qthumbs img{height:84px;border-radius:8px;border:2px solid var(--line)}
 @media(max-width:600px){.qprice{grid-template-columns:1fr}}
 .crop{width:fit-content;justify-self:start;align-self:start}
+
+.cutbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--brand-soft);border:2px solid var(--brand);border-radius:12px;padding:6px 10px;margin-bottom:8px;position:sticky;top:120px;z-index:12}.cutbar span{font-weight:700;color:var(--ink);margin-right:auto}.cutbar .btn{min-height:34px;padding:4px 12px}
