@@ -309,3 +309,4 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .qshot{border:2px dashed var(--line);border-radius:14px;padding:12px;cursor:pointer;outline:none}.qshot:focus{border-color:var(--brand);background:var(--tint)}
 .qthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.qthumbs:empty{display:none}.qthumbs img{height:84px;border-radius:8px;border:2px solid var(--line)}
 @media(max-width:600px){.qprice{grid-template-columns:1fr}}
+.crop{width:fit-content;justify-self:start;align-self:start}

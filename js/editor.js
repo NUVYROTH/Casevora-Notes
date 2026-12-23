@@ -279,15 +279,16 @@ async function cropFig(f) {
     } });
   if (v !== 'ok') return;
   try {
-    const src = await (await fetch(im.src)).blob(), bmp = await createImageBitmap(src);
-    const sx = Math.round(B.x * bmp.width), sy = Math.round(B.y * bmp.height), w = Math.max(1, Math.round(B.w * bmp.width)), h = Math.max(1, Math.round(B.h * bmp.height));
-    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bmp, sx, sy, w, h, 0, 0, w, h); bmp.close();
-    const type = src.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', blob = await new Promise(r => c.toBlob(r, type, .92));
+    /* 直接用畫面上已經載入的圖片來畫（網址版的安全設定不允許 fetch 圖片網址） */
+    if (!im.complete || !im.naturalWidth) await new Promise((ok, no) => { im.onload = ok; im.onerror = no; });
+    const W = im.naturalWidth, H = im.naturalHeight, sx = Math.round(B.x * W), sy = Math.round(B.y * H), w = Math.max(1, Math.round(B.w * W)), h = Math.max(1, Math.round(B.h * H));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, sx, sy, w, h, 0, 0, w, h);
+    const old = await dbGet('files', f.dataset.fid).catch(() => null), type = old?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', blob = await new Promise(r => c.toBlob(r, type, .92));
     if (!blob) throw new Error('no blob');
     const [x] = await storeFiles([new File([blob], type === 'image/png' ? '裁切.png' : '裁切.jpg', { type })], true); if (!x) return;
     f.dataset.fid = x.id; im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f);
     const ed = f.closest('.rich'); if (ed) { prepFigs(ed); edChanged(ed); } selectFig(f); toast('已裁切圖片');
-  } catch (e) { toast('這張圖片沒辦法裁切，請換一張試試', 'bad'); }
+  } catch (e) { console.error('crop', e); toast('這張圖片沒辦法裁切，請換一張試試', 'bad'); }
 }
 
 /* 剪下圖片：工具列「剪下」或選到圖片按 Ctrl+X，再到要放的位置按 Ctrl+V（大小、位置、說明都保留） */
