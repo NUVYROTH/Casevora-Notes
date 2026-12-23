@@ -108,7 +108,7 @@ async function flush() {
     collect(); v.dirty = false; v.rec.updatedAt = Date.now(); updateLog(); saveState('儲存中…');
     const snap = clone(v.rec), edits = v.edits;
     try {
-      const rev = await saveRecord(snap); v.rec.rev = rev; v.lastSaved = snap; v.failed = false; localStorage.removeItem(DRAFT);
+      const rev = await saveRecord(snap); v.rec.rev = rev; v.lastSaved = snap; v.failed = false; try { localStorage.removeItem(DRAFT); } catch (e) { /* 無痕模式 */ }
       if (v.isNew) { v.isNew = false; history.replaceState(null, '', `#/${v.rec.type}/${v.rec.id}`); }
       if (V === v && v.edits === edits) { saveState('已自動保存 ' + showDT(Date.now()).slice(11)); drawAside(); const l = $('#log'); if (l) l.innerHTML = logHTML(v.rec); }
     } catch (e) {
@@ -124,7 +124,7 @@ function keepDraft() { if (!V || !V.dirty || V.conflict) return; collect(); V.re
 async function recoverDraft() {
   let d; try { d = JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { d = null; }
   if (d && isType(d.type)) { const cur = REC.get(d.id); if (!cur || cur.rev === d.rev) { await saveRecord(d, true); toast('已補回上次來不及保存的內容'); } }
-  localStorage.removeItem(DRAFT);
+  try { localStorage.removeItem(DRAFT); } catch (e) { /* 無痕模式 */ }
 }
 function showConflict() {
   saveState('需要你決定', true);
