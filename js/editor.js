@@ -99,8 +99,19 @@ function moveFig(f, ed, d) {
   else s.after(f);
   return true;
 }
+/* 只放圖片、沒有字的那一項（會多一個點點或編號）：圖片併到上一項底下；第一項就移到清單上面 */
+function loneFigLis(ed) {
+  $$('li', ed).forEach(li => {
+    const kids = [...li.childNodes].filter(n => !(n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) && n.nodeName !== 'BR');
+    if (!kids.length || !kids.every(n => n.nodeName === 'FIGURE' || n.classList?.contains('figrow'))) return;
+    const prev = li.previousElementSibling, L = li.parentElement;
+    if (prev && prev.tagName === 'LI') { const sub = [...prev.children].find(n => /^(OL|UL)$/.test(n.tagName)); sub ? sub.before(...kids) : prev.append(...kids); }
+    else if (L.parentElement === ed) L.before(...kids); else return;
+    li.remove(); if (!L.children.length) L.remove();
+  });
+}
 function prepFigs(ed) {
-  fixRows(ed); liftFigs(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
+  fixRows(ed); liftFigs(ed); loneFigLis(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
