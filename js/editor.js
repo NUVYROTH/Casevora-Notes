@@ -50,7 +50,7 @@ function figsAfterText(li) {
 function fixRows(ed) {
   $$('.figrow', ed).forEach(r => {
     [...r.childNodes].forEach(n => { if (n.nodeName !== 'FIGURE') n.remove(); });
-    if (r.children.length < 2) { r.before(...r.children); r.remove(); return; }
+    if (r.children.length < 2) { [...r.children].forEach(x => { x.dataset.w = '100'; x.dataset.align = 'center'; }); r.before(...r.children); r.remove(); return; }
     r.contentEditable = 'false';
   });
 }
@@ -69,6 +69,31 @@ function rowFig(f, ed) {
   if (!r) { r = document.createElement('div'); r.className = 'figrow'; prev.before(r); r.append(prev); }
   r.append(f); const L = [...r.children]; L.forEach(x => { x.dataset.w = ROWW[L.length]; x.dataset.align = 'left'; });
   prepFigs(ed); edChanged(ed); selectFig(f); toast(`已經跟前一張並排（這一列 ${L.length} 張）`);
+}
+/* 上移／下移：一次跳一行（標題、段落或清單的一項），圖片永遠放在那一行的下面 */
+function figSlots(ed) {
+  const out = [];
+  for (const c of ed.children) {
+    if (c.tagName === 'FIGURE' || c.classList.contains('figrow')) continue;
+    if (/^(OL|UL)$/.test(c.tagName)) out.push(...$$('li', c)); else out.push(c);
+  }
+  return out;
+}
+function moveFig(f, ed, d) {
+  const row = f.parentElement.classList.contains('figrow') ? f.parentElement : null;
+  if (row) { // 在並排裡：左右換位置
+    const sib = d < 0 ? f.previousElementSibling : f.nextElementSibling; if (!sib) return false;
+    d < 0 ? sib.before(f) : sib.after(f); return true;
+  }
+  const S = figSlots(ed); let i;
+  const li = f.parentElement.closest('li'); if (li && ed.contains(li)) i = S.indexOf(li);
+  else { let p = f.previousElementSibling; while (p && (p.tagName === 'FIGURE' || p.classList.contains('figrow'))) p = p.previousElementSibling; i = !p ? -1 : /^(OL|UL)$/.test(p.tagName) ? S.indexOf($$('li', p).pop()) : S.indexOf(p); }
+  const t = i + d; if (t < -1 || t >= S.length) return false;
+  if (t === -1) { ed.prepend(f); return true; }
+  const s = S[t];
+  if (s.tagName === 'LI') { const sub = [...s.children].find(n => /^(OL|UL)$/.test(n.tagName)); sub ? sub.before(f) : s.append(f); }
+  else s.after(f);
+  return true;
 }
 function prepFigs(ed) {
   fixRows(ed); liftFigs(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
@@ -259,8 +284,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-fg]'); if (!b || !FIG) return;
   const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg;
   if (k === 'w' || k === 'align') f.dataset[k] = b.dataset.v;
-  if (k === 'up' && f.previousElementSibling) f.previousElementSibling.before(f);
-  if (k === 'down' && f.nextElementSibling) f.nextElementSibling.after(f);
+  if (k === 'up' || k === 'down') { const r = moveFig(f, ed, k === 'up' ? -1 : 1); if (!r) return toast(k === 'up' ? '已經在最上面了' : '已經在最下面了'); }
   if (k === 'zoom') return zoomIn(f);
   if (k === 'crop') return cropFig(f);
   if (k === 'row') return rowFig(f, ed);
