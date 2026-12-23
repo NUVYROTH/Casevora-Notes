@@ -39,15 +39,39 @@ function liftFigs(ed) {
 /* 清單項目裡的圖片一律放在那一項的文字後面（子清單前面），畫面才會是「1. 文字 → 圖片 → 2.」 */
 const liInline = n => n.nodeType === 3 ? !!n.nodeValue.trim() : n.nodeType === 1 && !/^(FIGURE|OL|UL|P|DIV|TABLE|ASIDE|BR)$/.test(n.tagName);
 function figsAfterText(li) {
-  const kids = [...li.childNodes], figs = kids.filter(n => n.nodeName === 'FIGURE'); if (!figs.length) return;
+  const kids = [...li.childNodes], figs = kids.filter(n => n.nodeName === 'FIGURE' || n.classList?.contains('figrow')); if (!figs.length) return;
   const sub = kids.find(n => /^(OL|UL)$/.test(n.nodeName)), head = sub ? kids.slice(0, kids.indexOf(sub)) : kids;
   let last = null; head.forEach(n => { if (liInline(n)) last = n; });
   if (!last || figs.every(f => kids.indexOf(f) > kids.indexOf(last))) return;
   let at = last; while (at.nextSibling && at.nextSibling.nodeName === 'BR') at = at.nextSibling;
   at.after(...figs);
 }
+/* 並排：把圖片放進同一列（div.figrow）。按「並排」會跟前一張圖排在一起，每張自動變成一樣寬 */
+function fixRows(ed) {
+  $$('.figrow', ed).forEach(r => {
+    [...r.childNodes].forEach(n => { if (n.nodeName !== 'FIGURE') n.remove(); });
+    if (r.children.length < 2) { r.before(...r.children); r.remove(); return; }
+    r.contentEditable = 'false';
+  });
+}
+const ROWW = { 2: '45', 3: '30', 4: '20' };
+function rowFig(f, ed) {
+  const row = f.parentElement.classList.contains('figrow') ? f.parentElement : null;
+  if (row) { // 取消並排：拿出來放在這一列後面，恢復滿寬
+    row.after(f); f.dataset.w = '100'; f.dataset.align = 'center';
+    const rest = [...row.children]; rest.forEach(x => x.dataset.w = ROWW[rest.length] || '100');
+    prepFigs(ed); edChanged(ed); selectFig(f); return toast('這張圖已取消並排');
+  }
+  const all = $$('figure', ed), i = all.indexOf(f), prev = i > 0 ? all[i - 1] : null;
+  if (!prev) return toast('前面沒有圖片可以並排。先放好第一張，再對第二張按「並排」', 'bad');
+  let r = prev.parentElement.classList.contains('figrow') ? prev.parentElement : null;
+  if (r && r.children.length >= 4) return toast('一列最多並排 4 張', 'bad');
+  if (!r) { r = document.createElement('div'); r.className = 'figrow'; prev.before(r); r.append(prev); }
+  r.append(f); const L = [...r.children]; L.forEach(x => { x.dataset.w = ROWW[L.length]; x.dataset.align = 'left'; });
+  prepFigs(ed); edChanged(ed); selectFig(f); toast(`已經跟前一張並排（這一列 ${L.length} 張）`);
+}
 function prepFigs(ed) {
-  liftFigs(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
+  fixRows(ed); liftFigs(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
@@ -173,7 +197,7 @@ function selectFig(f) {
   if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
   f.classList.add('sel'); const fim = $('img', f); if (fim && !fim.complete) fim.addEventListener('load', () => { if (FIG === f) selectFig(f); }, { once: true });
   const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
-  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
+  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="row">${f.parentElement?.classList.contains('figrow') ? '取消並排' : '並排'}</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
   b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
@@ -239,6 +263,7 @@ document.addEventListener('click', async e => {
   if (k === 'down' && f.nextElementSibling) f.nextElementSibling.after(f);
   if (k === 'zoom') return zoomIn(f);
   if (k === 'crop') return cropFig(f);
+  if (k === 'row') return rowFig(f, ed);
   if (k === 'cut') return cutFig(f);
   if (k === 'swap') { const [x] = await storeFiles((await pickImages(false)).slice(0, 1), true); if (!x) return; f.dataset.fid = x.id; const im = $('img', f); im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f); }
   if (k === 'del') { selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }

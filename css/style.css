@@ -346,3 +346,9 @@ html.sidemini #side nav .n-quick{justify-content:center;padding-inline:0}html.si
 .rich li>figure[data-align=left],.reader li>figure[data-align=left]{margin-left:0;margin-right:auto}
 .rich li>figure[data-align=right],.reader li>figure[data-align=right]{margin-left:auto;margin-right:0}
 .rich li>figure[data-align=center],.reader li>figure[data-align=center]{margin-inline:auto}
+
+/* 並排的圖片 */
+.figrow{display:flex;flex-wrap:wrap;gap:12px 3%;align-items:flex-start;margin-block:.8em;clear:both}
+.figrow>figure,.rich .figrow>figure,.reader .figrow>figure{float:none!important;margin:0!important;min-width:0}
+li>.figrow{margin-block:.5em .6em}
+@media(max-width:600px){.figrow>figure{width:100%!important}}

@@ -74,6 +74,7 @@ function sanitize(html, info = {}) {
       }
       if (t === 'OL') { const v = parseInt(n.getAttribute('start'), 10); if (v > 1 && v < 1000) el.setAttribute('start', v); }
       if (t === 'ASIDE') el.className = 'note';
+      if (t === 'DIV' && n.classList?.contains('figrow')) el.className = 'figrow';
       if (t === 'TD' || t === 'TH') for (const a of ['colspan', 'rowspan']) { const v = +n.getAttribute(a); if (v > 1 && v < 50) el.setAttribute(a, v); }
       const c = n.style.color || n.getAttribute('color'), bg = n.style.backgroundColor;
       if (c && COLOR.test(c) && c.replace(/\s/g, '') !== 'rgb(32,48,60)') el.style.color = c;
