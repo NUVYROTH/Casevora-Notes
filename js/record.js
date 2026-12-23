@@ -21,7 +21,7 @@ function fieldHTML(f) {
   const r = V.rec, m = r.type, v = r.f[f.k] || '', nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
-    case 'area': return wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
+    case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" aria-label="${esc(f.label)}" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
     case 'cat': return wrap(`<select ${nm} data-cat>${['', ...new Set([...CFG.cats[m], ...(v ? [v] : [])])].map(c => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(c || '尚未分類')}</option>`).join('')}<option value="__new">＋ 新增分類…</option></select>`);
     case 'status': return wrap(`<select ${nm} class="${STATUS_CLS[v] || ''}">${STATUS.map(s => `<option ${s === v ? 'selected' : ''}>${s}</option>`).join('')}</select>`);
     case 'pick': return `<div class="fld"><span class="lab">${esc(f.label)}</span><div class="seg">${f.opts.map(o => `<label><input type="radio" name="p_${f.k}" ${nm} value="${o}" ${o === v ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
@@ -56,7 +56,7 @@ function trackItem(t, edit) {
 }
 const sortTracks = r => [...r.tracks].sort((a, b) => (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) < (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? 1 : (a.kind === 'status' ? ymd(new Date(a.createdAt)) : a.date) > (b.kind === 'status' ? ymd(new Date(b.createdAt)) : b.date) ? -1 : b.createdAt - a.createdAt);
 function trackForm(d, files) {
-  return `<div class="grid"><label class="fld"><span class="lab">日期</span><input type="date" name="date" data-draft="date" value="${esc(d.date || ymd())}"></label><label class="fld"><span class="lab">動作</span><select name="stage" data-draft="stage">${TRACK_STAGES.map(s => `<option ${s === d.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="fld"><span class="lab">記錄人</span><input name="by" data-draft="by" value="${esc(d.by ?? CFG.userName)}"></label>
+  return `<div class="grid"><label class="fld"><span class="lab">日期</span><input type="date" name="date" data-draft="date" value="${esc(d.date || ymd())}"></label><label class="fld"><span class="lab">動作</span><select name="stage" data-draft="stage">${TRACK_STAGES.map(s => `<option ${s === d.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
   <label class="fld full"><span class="lab">內容</span><textarea name="text" data-draft="text" rows="3" placeholder="例：價格回到 FVG，停損移到進場價">${esc(d.text || '')}</textarea></label>${files || ''}</div>`;
 }
 function tracksHTML() {
@@ -280,3 +280,35 @@ async function trashRecord(id) {
   if (V?.rec.id === id) V = null;
   await saveRecord({ ...r, deletedAt: Date.now() }); toast('已移到回收桶'); if (location.hash === '#/' + r.type) route(); else location.hash = '#/' + r.type;
 }
+
+/* 進場依據：常用選項點一下就加進去，再點一次拿掉 */
+const setupList = v => splitList(v);
+const setupChips = v => { const on = setupList(v); return CFG.setups.map(s => `<button type="button" class="chip ${on.includes(s) ? 'on' : ''}" data-act="setupChip" data-v="${esc(s)}" aria-pressed="${on.includes(s)}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="setupNew">＋ 新增常用</button>'; };
+Object.assign(ACT, {
+  setupChip(b) {
+    const ta = b.closest('.fld').querySelector('textarea'), s = b.dataset.v, L = setupList(ta.value);
+    ta.value = (L.includes(s) ? L.filter(x => x !== s) : [...L, s]).join('、');
+    ta.dispatchEvent(new Event('input', { bubbles: true })); b.closest('.setchips').innerHTML = setupChips(ta.value);
+  },
+  async setupNew(b) {
+    const { v, data } = await dialog({ title: '新增常用進場依據', body: '<label>名稱<input name="t" maxlength="30" placeholder="例：OTE 回撤" autofocus></label>', buttons: [['ok', '新增並加入', 'pri']] });
+    const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
+    if (!CFG.setups.includes(t)) { CFG.setups.push(t); await saveCfg(); }
+    const box = $('.setchips'); if (!box) return; const ta = box.closest('.fld').querySelector('textarea');
+    if (!setupList(ta.value).includes(t)) { ta.value = [...setupList(ta.value), t].join('、'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    box.innerHTML = setupChips(ta.value);
+  }
+});
+/* 7. 日期欄是空的，點進去就先帶今天 */
+document.addEventListener('focusin', e => { const t = e.target; if (t.type === 'date' && !t.value && !t.readOnly && !t.disabled) { t.value = ymd(); t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); } });
+/* 4. 圖片欄也能 Ctrl+V：先點一下要放的圖片欄，再貼上；沒點過就放到第一個圖片欄 */
+let PASTE_G = '';
+document.addEventListener('pointerdown', e => { const g = e.target.closest?.('.fgroup'); $$('.fgroup.pastehere').forEach(x => x.classList.remove('pastehere')); if (g && $('.gadd', g)) { PASTE_G = g.dataset.group; g.classList.add('pastehere'); } else if (!e.target.closest?.('dialog')) PASTE_G = ''; });
+document.addEventListener('paste', e => {
+  if (!V || e.target.closest?.('.rich,dialog')) return;
+  const d = e.clipboardData; let imgs = [...d.files].filter(isImg); if (!imgs.length) imgs = [...d.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(f => f && isImg(f));
+  if (!imgs.length) return;
+  const typing = e.target.matches?.('input:not([type=file]),textarea'); if (typing && d.getData('text/plain').trim()) return;
+  const g = (PASTE_G && $(`.fgroup[data-group="${CSS.escape(PASTE_G)}"]`)) || $$('.fgroup').find(x => $('.gadd', x)); if (!g) return;
+  e.preventDefault(); addToGroup(g.dataset.group, imgs); toast(`已貼上 ${imgs.length} 張圖片`);
+});

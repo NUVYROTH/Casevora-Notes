@@ -48,9 +48,9 @@ const MODULES = {
       { id: 'info', title: '交易基本資料', fields: [
         F('no', '交易編號'), F('status', '目前狀態', 'status'), F('item', '商品', 'text', { suggest: 1, ph: '例：EURUSD、XAUUSD、BTC' }), F('date', '進場日期', 'date'),
         F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
-        F('setup', '進場依據', 'area', { full: 1, ph: '例：1H FVG 回補＋15m 結構轉換' }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
+        F('setup', '進場依據', 'area', { full: 1, chips: 1, ph: '點上面的常用選項，或自己打字' }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
       { id: 'price', title: '價位與倉位', fields: [
-        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lots', '倉位／手數', 'text', { ph: '例：0.5 手' }), F('risk', '這筆風險金額', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc')] },
+        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc')] },
       { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
       { id: 'exit', title: '出場結果', fields: [
         F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('exitPics', '出場截圖', 'files')] },
@@ -74,14 +74,14 @@ function newRecord(type) {
   const now = Date.now(), r = { id: uid('r'), type, rev: 0, createdAt: now, updatedAt: now, f: { [MODULES[type].dateKey]: ymd() }, tags: [], files: {}, cols: {} };
   if (type === 'live') { r.todos = []; r.trades = []; if (CFG.cats.live.includes(DEFAULT_CATS.live[0])) r.f.cat = DEFAULT_CATS.live[0]; }
   if (type === 'class') r.chapters = [{ id: uid('c'), title: '', f: {} }];
-  if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.no = nextTicketNo(); }
+  if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.no = nextTicketNo(); if (CFG.cats.ticket.includes('日內')) r.f.cat = '日內'; }
   return r;
 }
 function nextTicketNo() {
-  const pre = `${CFG.ticketPrefix}-${ymd().replace(/-/g, '')}-`;
+  const pre = `${CFG.ticketPrefix ? CFG.ticketPrefix + '-' : ''}${ymd().replace(/-/g, '')}-`;
   let n = 0;
   for (const r of REC.values()) if (r.type === 'ticket' && (r.f.no || '').startsWith(pre)) n = Math.max(n, parseInt(r.f.no.slice(pre.length), 10) || 0);
-  return pre + p2(n + 1);
+  return pre + String(n + 1).padStart(3, '0');
 }
 const titleOf = r => r.f[MODULES[r.type].titleKey] || (r.type === 'ticket' && r.f.no) || '未命名';
 const dueOf = r => r.f.due || r.f.fixDue || '';
