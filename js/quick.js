@@ -5,6 +5,7 @@ const quickItems = () => {
   return [...new Set([...recent, ...splitList(CFG.assets)])].slice(0, 10);
 };
 async function quickTicket() {
+  document.body.classList.remove('side');
   const items = quickItems(), shots = [];
   const chip = (act, v, on = false) => `<button type="button" class="chip ${on ? 'on' : ''}" data-q="${act}" data-val="${esc(v)}" aria-pressed="${on}">${esc(v)}</button>`;
   const body = `<div class="qk">
