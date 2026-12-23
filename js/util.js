@@ -76,6 +76,7 @@ function sanitize(html, info = {}) {
       if (t === 'ASIDE') el.className = 'note';
       if (t === 'DIV' && n.classList?.contains('figrow')) el.className = 'figrow';
       if (t === 'TD' || t === 'TH') for (const a of ['colspan', 'rowspan']) { const v = +n.getAttribute(a); if (v > 1 && v < 50) el.setAttribute(a, v); }
+      if (/^(0\.85|1\.2|1\.4|1\.7)rem$/.test(n.style?.fontSize || '')) el.style.fontSize = n.style.fontSize;
       const c = n.style.color || n.getAttribute('color'), bg = n.style.backgroundColor;
       if (c && COLOR.test(c) && c.replace(/\s/g, '') !== 'rgb(32,48,60)') el.style.color = c;
       if (bg && COLOR.test(bg) && !/^(transparent|white|rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\))$/.test(bg)) el.style.backgroundColor = bg;

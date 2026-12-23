@@ -5,7 +5,7 @@ const INK = [['#c0392b', '紅'], ['#1f7a6d', '綠'], ['#1d5fa8', '藍'], ['#c25a
 const MARK = [['#fff200', '黃'], ['#7df3f7', '水藍'], ['#ffd9d4', '粉']];
 const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格式">
   <button data-ed="block" data-v="h2">標題</button><button data-ed="block" data-v="h3">副標題</button><button data-ed="block" data-v="p">內文</button><i></i>
-  <button data-ed="bold" aria-label="粗體"><b>粗</b></button>
+  <button data-ed="bold" aria-label="粗體"><b>粗</b></button><button data-ed="fs" data-v="1" aria-label="字放大" title="選取的字放大">A＋</button><button data-ed="fs" data-v="-1" aria-label="字縮小" title="選取的字縮小">A－</button>
   ${INK.map(c => `<button data-ed="color" data-v="${c[0]}" aria-label="${c[1]}色文字" title="${c[1]}色文字"><span style="color:${c[0]}">A</span></button>`).join('')}
   ${MARK.map(c => `<button data-ed="mark" data-v="${c[0]}" aria-label="${c[1]}色標記" title="${c[1]}色標記"><span class="mk" style="background:${c[0]}">A</span></button>`).join('')}
   <button data-ed="clear">清除格式</button><i></i>
@@ -16,7 +16,10 @@ const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格�
   <span id="tblTools" hidden><i></i><button data-ed="row+">加一列</button><button data-ed="col+">加一欄</button><button data-ed="row-">刪這列</button><button data-ed="col-">刪這欄</button><button data-ed="tbl-">刪表格</button></span></div>`;
 const figHTML = x => `<figure data-fid="${x.id}" data-w="100" data-align="center"><img data-fid="${x.id}"><figcaption></figcaption></figure>`;
 
-function mountRich(root) { $$('.rich', root).forEach(el => { prepFigs(el); hydrate(el); }); }
+function mountRich(root) { $$('.rich', root).forEach(el => { cleanEmptyLists(el); prepFigs(el); hydrate(el); }); }
+/* 打開筆記時，把空的清單項目（只剩一個點點或編號）拿掉 */
+const liEmpty = li => !li.textContent.trim() && !$('img,figure,table', li);
+function cleanEmptyLists(ed) { $$('li', ed).forEach(li => { if (liEmpty(li) && !$('ol,ul', li)) li.remove(); }); $$('ol,ul', ed).forEach(l => { if (!l.children.length) l.remove(); }); }
 /* 清單裡的圖片：圖片放在那一項裡面，編號才會連續（1. 文字＋圖片，下一項是 2.） */
 function mergeSplitLists(ed) {
   for (const L1 of [...ed.children]) {
@@ -167,7 +170,7 @@ function listCmd(cmd) {
   if (n && n.isConnected) s.collapse(n, o);
 }
 const ED = {
-  block: v => document.execCommand('formatBlock', false, v), bold: () => document.execCommand('bold'),
+  block: v => document.execCommand('formatBlock', false, v), bold: () => document.execCommand('bold'), fs: v => fontStep(+v),
   color: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, v); },
   mark: v => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, v); },
   clear: () => {
@@ -494,4 +497,33 @@ document.addEventListener('keydown', e => {
   const t = e.target; if (t.closest?.('input,textarea,figcaption,dialog')) return;
   const ed = t.closest?.('.rich') || (FIG && FIG.closest('.rich')) || (t.closest?.('#figbar,.figgrip') && CUR); if (!ed) return;
   e.preventDefault(); histGo(ed, k === 'y' || e.shiftKey ? 1 : -1);
+});
+
+/* 字放大／縮小：選取的字一次跳一級（標準 → 大 → 更大 → 特大）；沒有選字時，整行一起變 */
+const FS_STEPS = ['0.85rem', '', '1.2rem', '1.4rem', '1.7rem'];
+function fontStep(d) {
+  const sel = getSelection(); if (!sel.rangeCount || !CUR) return;
+  if (sel.isCollapsed) { const blk = caretEl()?.closest('li,p,h2,h3,td,th'); if (!blk || !CUR.contains(blk)) return toast('先選取要放大的字', 'bad'); const r = document.createRange(); r.selectNodeContents(blk); sel.removeAllRanges(); sel.addRange(r); }
+  const at = caretEl(), cur = at?.closest('span[style*="font-size"]')?.style.fontSize || '';
+  const i = Math.max(0, FS_STEPS.indexOf(cur)), next = FS_STEPS[Math.max(0, Math.min(FS_STEPS.length - 1, i + d))];
+  document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
+  $$('font[size="7"]', CUR).forEach(f => {
+    const sp = document.createElement('span'); if (next) sp.style.fontSize = next; while (f.firstChild) sp.append(f.firstChild); f.replaceWith(sp);
+    $$('span', sp).forEach(x => { x.style.fontSize = ''; if (!x.getAttribute('style')) x.replaceWith(...x.childNodes); });
+    if (!next) sp.replaceWith(...sp.childNodes);
+  });
+  $$('span', CUR).forEach(x => { if (x.style.fontSize === 'xxx-large' || x.style.fontSize === '48px') x.style.fontSize = next; });
+  toast(next ? `字級：${{ '0.85rem': '小', '1.2rem': '大', '1.4rem': '更大', '1.7rem': '特大' }[next]}` : '字級：標準');
+}
+/* 空的清單項目按 Backspace 或 Delete 直接刪掉那一行 */
+document.addEventListener('keydown', e => {
+  if (!['Backspace', 'Delete'].includes(e.key) || e.isComposing || FIG) return;
+  const ed = e.target.closest?.('.rich'); if (!ed) return; const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return;
+  const li = caretEl()?.closest('li'); if (!li || !ed.contains(li) || !liEmpty(li) || $('ol,ul', li)) return;
+  e.preventDefault(); const list = li.parentElement, prev = li.previousElementSibling, next = li.nextElementSibling;
+  let to = e.key === 'Backspace' ? (prev || list.previousElementSibling) : (next || list.nextElementSibling);
+  li.remove(); if (!list.children.length) { const before = list.previousElementSibling; list.remove(); to = to || before; }
+  if (to && /^(OL|UL)$/.test(to.tagName)) to = e.key === 'Backspace' ? to.lastElementChild : to.firstElementChild;
+  if (to && ed.contains(to)) { const r = document.createRange(); r.selectNodeContents(to); r.collapse(e.key === 'Backspace' ? false : true); sel.removeAllRanges(); sel.addRange(r); }
+  prepFigs(ed); edChanged(ed);
 });

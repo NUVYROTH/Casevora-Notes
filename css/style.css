@@ -1,6 +1,6 @@
 /* 色彩與字體跟「記帳幫手」同一套，可在設定選色調與字體（js/look.js 會覆寫下面的預設值）；三個模組各用一色當「索引標籤」 */
 :root{--ink:#3d2e10;--soft:#76623a;--line:#f3e2b0;--ground:#fff5f7;--paper:#fff;--brand:#b07f00;--brand-d:#835f00;--brand-soft:#fcefc8;--tint:#fff6dc;--live:#d9534f;--class:#3f9d71;--ticket:#b07f00;--late:#d9534f;--mc:var(--ink);--fs:16px;--side:232px;--font:"ThePeak","Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
-[data-fs=s]{--fs:15px}[data-fs=l]{--fs:18px}
+[data-fs=s]{--fs:15px}[data-fs=l]{--fs:18px}[data-fs=xl]{--fs:20px}
 .m-live,.n-live{--mc:var(--live)}.m-class,.n-class{--mc:var(--class)}.m-ticket,.n-ticket{--mc:var(--ticket)}
 *{box-sizing:border-box}html{font-size:var(--fs);scroll-padding-top:190px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 1rem/1.75 var(--font);overflow-wrap:anywhere}
