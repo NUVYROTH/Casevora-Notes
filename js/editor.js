@@ -36,8 +36,18 @@ function liftFigs(ed) {
     top.after(f); if (!h.textContent.trim() && !$('img', h)) h.remove();
   });
 }
+/* 清單項目裡的圖片一律放在那一項的文字後面（子清單前面），畫面才會是「1. 文字 → 圖片 → 2.」 */
+const liInline = n => n.nodeType === 3 ? !!n.nodeValue.trim() : n.nodeType === 1 && !/^(FIGURE|OL|UL|P|DIV|TABLE|ASIDE|BR)$/.test(n.tagName);
+function figsAfterText(li) {
+  const kids = [...li.childNodes], figs = kids.filter(n => n.nodeName === 'FIGURE'); if (!figs.length) return;
+  const sub = kids.find(n => /^(OL|UL)$/.test(n.nodeName)), head = sub ? kids.slice(0, kids.indexOf(sub)) : kids;
+  let last = null; head.forEach(n => { if (liInline(n)) last = n; });
+  if (!last || figs.every(f => kids.indexOf(f) > kids.indexOf(last))) return;
+  let at = last; while (at.nextSibling && at.nextSibling.nodeName === 'BR') at = at.nextSibling;
+  at.after(...figs);
+}
 function prepFigs(ed) {
-  liftFigs(ed); mergeSplitLists(ed);
+  liftFigs(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
@@ -73,7 +83,7 @@ function insertBlock(html, ed = CUR, ref) {
   const li = !ref && top?.nodeType === 1 && /^(OL|UL)$/.test(top.tagName) && caretEl()?.closest('li');
   const box = document.createElement('div'); box.innerHTML = html; const nodes = [...box.childNodes];
   if (li && top.contains(li)) {
-    li.append(...nodes); prepFigs(ed); hydrate(ed);
+    const sub = [...li.children].find(n => /^(OL|UL)$/.test(n.tagName)); sub ? sub.before(...nodes) : li.append(...nodes); prepFigs(ed); hydrate(ed);
     const r = document.createRange(), sel = getSelection(); r.setStartBefore(nodes[0]); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
     edChanged(ed); return nodes;
   }
