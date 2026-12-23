@@ -102,7 +102,8 @@ function moveFig(f, ed, d) {
 /* 只放圖片、沒有字的那一項（會多一個點點或編號）：圖片併到上一項底下；第一項就移到清單上面 */
 function loneFigLis(ed) {
   $$('li', ed).forEach(li => {
-    const kids = [...li.childNodes].filter(n => !(n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) && n.nodeName !== 'BR');
+    const blank = n => (n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) || n.nodeName === 'BR' || (n.nodeType === 1 && !/^(FIGURE|IMG|TABLE|OL|UL)$/.test(n.nodeName) && !n.classList.contains('figrow') && !n.textContent.replace(/\u200b/g, '').trim() && !$('img,figure', n));
+    const kids = [...li.childNodes].filter(n => !blank(n));
     if (!kids.length || !kids.every(n => n.nodeName === 'FIGURE' || n.classList?.contains('figrow'))) return;
     const prev = li.previousElementSibling, L = li.parentElement;
     if (prev && prev.tagName === 'LI') { const sub = [...prev.children].find(n => /^(OL|UL)$/.test(n.tagName)); sub ? sub.before(...kids) : prev.append(...kids); }
