@@ -147,7 +147,8 @@ function selectFig(f) {
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
   b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
   /* 右下角拉把：按住拖曳就能自己調大小 */
-  const g = document.createElement('span'); g.className = 'figgrip'; g.contentEditable = 'false'; g.title = '按住拖曳調整圖片大小'; g.setAttribute('aria-hidden', 'true');
+  const g = document.createElement('span'); g.className = 'figgrip'; g.contentEditable = 'false'; g.title = '按住拖曳調整圖片大小'; g.tabIndex = 0;
+  Object.entries({ role: 'slider', 'aria-label': '圖片大小（按住拖曳，或用左右鍵）', 'aria-valuemin': 10, 'aria-valuemax': 100, 'aria-valuenow': +f.dataset.w || 100, 'aria-valuetext': (f.dataset.w || 100) + '%' }).forEach(([k, v]) => g.setAttribute(k, v));
   f.closest('.richwrap').append(g); placeGrip(f, g);
 }
 function placeGrip(f, g = $('.figgrip')) {
@@ -179,6 +180,12 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); const f = FIG; selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); edChanged(ed);
 });
 addEventListener('resize', () => { if (FIG) selectFig(FIG); });
+/* 鍵盤：選到拉把後用左右鍵，每次 5% */
+document.addEventListener('keydown', e => {
+  if (!e.target.classList?.contains('figgrip') || !FIG || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault(); const f = FIG, d = ['ArrowRight', 'ArrowUp'].includes(e.key) ? 5 : -5, w = Math.max(10, Math.min(100, (+f.dataset.w || 100) + d));
+  f.dataset.w = String(w); if (w === 100) f.dataset.align = 'center'; const ed = f.closest('.rich'); prepFigs(ed); edChanged(ed); selectFig(f); $('.figgrip')?.focus();
+});
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-fg]'); if (!b || !FIG) return;
   const f = FIG, ed = f.closest('.rich'), k = b.dataset.fg;
