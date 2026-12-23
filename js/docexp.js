@@ -49,14 +49,21 @@ Object.assign(ACT, {
 });
 
 /* 把一筆紀錄拆成段落：標題、內文、清單、欄位、圖片 */
+/* 顏色轉成 #RRGGBB（Word 要用）；白色或透明當作沒有 */
+function hexOf(c) {
+  if (!c) return ''; let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (m) { let h = m[1]; if (h.length === 3) h = h.replace(/./g, x => x + x); h = h.toUpperCase(); return h === 'FFFFFF' ? '' : h; }
+  m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/i.exec(c); if (!m || (m[4] !== undefined && +m[4] === 0)) return '';
+  const h = [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase(); return h === 'FFFFFF' ? '' : h;
+}
 /* 文字裡的網址變成可以點的連結（PDF、Word 都用） */
 const URL_RE = /https?:\/\/[^\s<>"'，。、）」』]+/gi;
 function linkRuns(rs) {
   const out = [];
   for (const r of rs) {
     if (r.h) { out.push(r); continue; }
-    let i = 0; for (const m of r.t.matchAll(URL_RE)) { const u = m[0].replace(/[.,;:!?)]+$/, ''); if (m.index > i) out.push({ t: r.t.slice(i, m.index), b: r.b }); out.push({ t: u, b: r.b, h: u }); i = m.index + u.length; }
-    if (i < r.t.length) out.push(i ? { t: r.t.slice(i), b: r.b } : r);
+    let i = 0; for (const m of r.t.matchAll(URL_RE)) { const u = m[0].replace(/[.,;:!?)]+$/, ''); if (m.index > i) out.push({ ...r, t: r.t.slice(i, m.index) }); out.push({ ...r, t: u, h: u }); i = m.index + u.length; }
+    if (i < r.t.length) out.push(i ? { ...r, t: r.t.slice(i) } : r);
   }
   return out;
 }
@@ -65,10 +72,16 @@ async function recBlocks(r) {
   $$('details', box).forEach(d => d.open = true); await hydrate(box);
   await Promise.all($$('img', box).map(i => i.decode ? i.decode().catch(() => {}) : null));
   const out = [], M = MODULES[r.type];
-  const runs = (el) => { const rs = []; const walk = (n, b, h) => { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = c.nodeValue.replace(/\s+/g, ' '); if (t) rs.push(h ? { t, b, h } : { t, b }); } else if (c.nodeType === 1) { if (c.tagName === 'BR') rs.push({ t: '\n', b }); else if (!/^(IMG|FIGURE|UL|OL|TABLE|BUTTON|INPUT|SELECT)$/.test(c.tagName)) walk(c, b || /^(B|STRONG|TH)$/.test(c.tagName) || /bold|[6-9]00/.test(c.style?.fontWeight || ''), h || (c.tagName === 'A' && /^https?:\/\//i.test(c.getAttribute('href') || '') ? c.getAttribute('href') : '')); } } }; walk(el, false, ''); return linkRuns(rs); };
+  const runs = (el, b0 = false) => { const rs = []; const walk = (n, st) => { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = c.nodeValue.replace(/[ \t\r\n]+/g, ' '); if (t) rs.push({ ...st, t }); } else if (c.nodeType === 1) { if (c.tagName === 'BR') rs.push({ ...st, t: '\n' }); else if (!/^(IMG|FIGURE|UL|OL|TABLE|BUTTON|INPUT|SELECT)$/.test(c.tagName)) {
+    const s2 = { ...st }, cs = c.style || {}, fw = cs.fontWeight || '';
+    if (/^(B|STRONG|TH)$/.test(c.tagName) || /bold|[6-9]00/.test(fw)) s2.b = true; if (/^(normal|[1-4]00)$/.test(fw)) s2.b = false;
+    if (cs.color) s2.c = cs.color; if (cs.backgroundColor) s2.bg = cs.backgroundColor;
+    const fz = /^([\d.]+)r?em$/.exec(cs.fontSize || ''); if (fz) s2.z = +fz[1];
+    if (c.tagName === 'A' && /^https?:\/\//i.test(c.getAttribute('href') || '')) s2.h = c.getAttribute('href');
+    walk(c, s2); } } } }; walk(el, { b: b0 }); return linkRuns(rs); };
   const txt = rs => rs.map(x => x.t).join('').trim();
-  const push = (t, el, extra = {}) => { const rs = runs(el); if (txt(rs)) out.push({ t, runs: rs, ...extra }); };
-  const img = (im, w, cap) => { if (im && im.naturalWidth) out.push({ t: 'img', im, w: w || 100, cap: (cap || '').trim() }); };
+  const push = (t, el, extra = {}) => { const rs = runs(el, /^h/.test(t)); if (txt(rs)) out.push({ t, runs: rs, rich: !!el.closest?.('.reader'), al: el.style?.textAlign === 'center' ? 'center' : '', ...extra }); };
+  const img = (im, w, cap, al) => { if (im && im.naturalWidth) out.push({ t: 'img', im, w: w || 100, cap: (cap || '').trim(), al: al || 'center' }); };
   const walk = (el, lvl = 0) => {
     for (const c of el.children) {
       const tg = c.tagName;
@@ -81,7 +94,7 @@ async function recBlocks(r) {
       else if (tg === 'TABLE') {
         for (const tr of $$('tr', c)) { const cells = [...tr.children]; if (c.classList.contains('meta') && cells.length === 2) { const k = cells[0].textContent.trim(), v = cells[1].innerText ?? cells[1].textContent; if (v.trim()) out.push({ t: 'kv', k, v: v.trim() }); } else { const v = cells.map(x => x.textContent.trim()).filter(Boolean).join('　｜　'); if (v) out.push({ t: 'p', runs: [{ t: v, b: cells[0]?.tagName === 'TH' }] }); } }
       }
-      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? 60 : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '');
+      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? 60 : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align);
       else if (tg === 'IMG') img(c);
       else if (/^(BUTTON|INPUT|SELECT|SCRIPT|STYLE)$/.test(tg)) continue;
       else if (c.children.length) walk(c, lvl);
@@ -96,9 +109,9 @@ async function recBlocks(r) {
 
 /* 圖片轉成檔案內容：大張的用 JPEG，小張保留 PNG 比較清楚 */
 async function imgBytes(im) {
-  let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1, 1800 / w); w = Math.round(w * k); h = Math.round(h * k);
+  let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1, 2400 / w); w = Math.round(w * k); h = Math.round(h * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
-  const png = w * h < 1.2e6, b = await new Promise(ok => c.toBlob(ok, png ? 'image/png' : 'image/jpeg', .9));
+  const png = w * h < 2.5e6, b = await new Promise(ok => c.toBlob(ok, png ? 'image/png' : 'image/jpeg', .92));
   return { data: new Uint8Array(await b.arrayBuffer()), ext: png ? 'png' : 'jpeg', w, h };
 }
 
@@ -106,23 +119,26 @@ async function imgBytes(im) {
 const xmlE = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 async function buildDocx(recs) {
   const FONT = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft JhengHei" w:cs="Calibri"/>';
-  const run = (t, { b, sz = 22, color, u } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
+  const run = (t, { b, sz = 22, color, u, bg } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
   const para = (inner, ppr = '') => `<w:p><w:pPr>${ppr}<w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr>${inner}</w:p>`;
   const media = [], body = [], links = []; let pid = 1; const MAXW = 6100000;
-  const rr = (rs, o = {}) => rs.map(x => x.h ? `<w:hyperlink r:id="rIdL${links.push(x.h)}" w:history="1">${run(x.t, { ...o, b: x.b || o.b, color: '0563C1', u: 1 })}</w:hyperlink>` : run(x.t, { ...o, b: x.b || o.b })).join('');
+  const ro = (x, o) => ({ ...o, b: x.b ?? o.b, color: hexOf(x.c) || o.color, bg: hexOf(x.bg), sz: Math.round((o.sz || 22) * (x.z || 1)) });
+  const rr = (rs, o = {}) => rs.map(x => x.h ? `<w:hyperlink r:id="rIdL${links.push(x.h)}" w:history="1">${run(x.t, { ...ro(x, o), color: '0563C1', u: 1 })}</w:hyperlink>` : run(x.t, ro(x, o))).join('');
+  const jc = k => k.al === 'center' ? '<w:jc w:val="center"/>' : '';
   for (const [i, { blocks }] of recs.entries()) {
     if (i) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     for (const k of blocks) {
       if (k.t === 'h1') { body.push(para(k.runs.map(x => run(x.t, { b: true, sz: 36 })).join(''), '<w:keepNext/>')); if (k.sub) body.push(para(run(k.sub, { sz: 20, color: '666666' }))); }
+      else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 30 }), '<w:keepNext/>' + jc(k)));
       else if (k.t === 'h2') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 28, color: 'B4463C' }), '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="E8B4AE"/></w:pBdr>'));
-      else if (k.t === 'h3') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 24 }), '<w:keepNext/>'));
-      else if (k.t === 'p') body.push(para(rr(k.runs)));
+      else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 25 }), '<w:keepNext/>' + jc(k)));
+      else if (k.t === 'p') body.push(para(rr(k.runs), jc(k)));
       else if (k.t === 'li') body.push(para(run(k.mark + ' ', {}) + rr(k.runs), `<w:ind w:left="${360 + k.lvl * 360}" w:hanging="300"/>`));
       else if (k.t === 'kv') body.push(para(run(k.k + '：', { b: true, color: '555555' }) + rr(linkRuns([{ t: k.v }]))));
       else if (k.t === 'img') {
         const m = await imgBytes(k.im), n = media.length + 1; media.push([`word/media/image${n}.${m.ext}`, m.data, m.ext]);
         const cx = Math.round(MAXW * Math.min(100, k.w) / 100), cy = Math.round(cx * m.h / m.w), id = pid++;
-        body.push(`<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
+        body.push(`<w:p><w:pPr><w:jc w:val="${k.al === 'left' ? 'left' : k.al === 'right' ? 'right' : 'center'}"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
         if (k.cap) body.push(para(run(k.cap, { sz: 18, color: '777777' }), '<w:jc w:val="center"/>'));
       }
     }
@@ -142,7 +158,7 @@ async function buildDocx(recs) {
 async function buildPdf(recs) {
   const S = 2, PW = 595 * S, PH = 842 * S, MX = 48 * S, MT = 52 * S, MB = 60 * S, CW = PW - MX * 2;
   const FAM = getComputedStyle(document.body).fontFamily || 'sans-serif', ink = '#1f2a24';
-  const pages = [], plinks = []; let cv, x, y, title = '', LK = [];
+  const pages = [], plinks = [], pimgs = []; let cv, x, y, title = '', LK = [], IM = [];
   /* 換頁時在新的一頁最上面寫「接上頁」：目前的段落（例如 BTC ｜ 做多 ｜ 2.天圖…） */
   const C = { h2: '', h3: '', item: '' }; let CUR = null;
   const crumbs = mode => {
@@ -154,34 +170,43 @@ async function buildPdf(recs) {
     return parts.filter(Boolean).join('　｜　');
   };
   const newPage = (mode = 'fresh') => {
-    if (cv) { pages.push(cv); plinks.push(LK); } LK = []; cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'top'; y = MT;
+    if (cv) { pages.push(cv); plinks.push(LK); pimgs.push(IM); } LK = []; IM = []; cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'top'; y = MT;
     let h = crumbs(mode); if (!h) return;
     x.font = `700 ${10 * S}px ${FAM}`; while (h.length > 4 && x.measureText(h).width > CW) h = h.slice(0, -2) + '…';
     x.fillStyle = '#9a6b2f'; x.fillText(h, MX, 22 * S); x.fillStyle = '#ecd9b8'; x.fillRect(MX, 38 * S, CW, 1 * S);
   };
   const short = s => { s = s.replace(/\s+/g, ' ').trim(); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
   const font = (sz, b) => { x.font = `${b ? 700 : 400} ${sz * S}px ${FAM}`; };
-  const toks = s => s.match(/\n|[A-Za-z0-9.,:;!?%#@&+\-_/()[\]'"$=<>]+\s*|\s+|./gsu) || [];
-  /* 把一段文字切成行，每行是 [{t,b}] */
+  const toks = s => s.match(/\n|[A-Za-z0-9.,:;!?%#@&+\-_/()[\]'"$=<>]+[ \u00a0]*|[ \u00a0\t]+|./gsu) || [];
+  /* 把一段文字切成行，每行是 [{t,b,c,bg,z,h}] */
   const lines = (rs, sz, w) => {
     const L = []; let cur = [], cw = 0;
     for (const r of rs) for (const tk of toks(r.t)) {
       if (tk === '\n') { L.push(cur); cur = []; cw = 0; continue; }
-      font(sz, r.b); let tw = x.measureText(tk).width;
+      const fs = sz * (r.z || 1); font(fs, r.b); let tw = x.measureText(tk).width;
       if (cw + tw > w && cur.length) { L.push(cur); cur = []; cw = 0; if (!tk.trim()) continue; }
-      if (tw > w) { for (const ch of tk) { const c2 = x.measureText(ch).width; if (cw + c2 > w && cur.length) { L.push(cur); cur = []; cw = 0; } cur.push({ t: ch, b: r.b, h: r.h }); cw += c2; } continue; }
-      cur.push({ t: tk, b: r.b, h: r.h }); cw += tw;
+      if (tw > w) { for (const ch of tk) { const c2 = x.measureText(ch).width; if (cw + c2 > w && cur.length) { L.push(cur); cur = []; cw = 0; } cur.push({ ...r, t: ch, w: c2 }); cw += c2; } continue; }
+      cur.push({ ...r, t: tk, w: tw }); cw += tw;
     }
     if (cur.length) L.push(cur); return L;
   };
-  const text = (rs, { sz = 11, lh = 1.65, indent = 0, color = ink, gap = 6, mark = '', keep = 0 } = {}) => {
-    const L = lines(rs, sz, CW - indent * S), h = sz * lh * S;
-    if (keep && y + h * Math.min(L.length, 1) + keep > PH - MB) newPage();
+  const text = (rs, { sz = 11, lh = 1.65, indent = 0, color = ink, gap = 6, mark = '', keep = 0, al = '' } = {}) => {
+    const L = lines(rs, sz, CW - indent * S);
+    const hOf = line => sz * lh * S * Math.max(1, ...line.map(p => p.z || 1));
+    if (keep && L.length && y + hOf(L[0]) + keep > PH - MB) newPage();
     for (const [i, line] of L.entries()) {
+      const h = hOf(line);
       if (y + h > PH - MB) newPage(i ? 'cont' : 'fresh');
-      let cx = MX + indent * S; x.fillStyle = color;
-      if (i === 0 && mark) { font(sz, false); x.fillText(mark, cx - x.measureText(mark).width - 5 * S, y + (h - sz * S) / 2); }
-      for (const p of line) { font(sz, p.b); const tw = x.measureText(p.t).width; x.fillStyle = p.h ? '#1a5fb4' : color; x.fillText(p.t, cx, y + (h - sz * S) / 2); if (p.h) { x.fillRect(cx, y + (h + sz * S) / 2, tw, Math.max(1, S * .7)); LK.push({ x: cx, y, w: tw, h, u: p.h }); } cx += tw; }
+      const lw = line.reduce((a, p) => a + p.w, 0);
+      let cx = MX + indent * S + (al === 'center' ? Math.max(0, (CW - indent * S - lw) / 2) : 0);
+      if (i === 0 && mark) { font(sz, false); x.fillStyle = color; x.fillText(mark, cx - x.measureText(mark).width - 5 * S, y + (h - sz * S) / 2); }
+      for (const p of line) {
+        const fs = sz * (p.z || 1) * S, ty = y + (h - fs) / 2; font(sz * (p.z || 1), p.b);
+        if (p.bg && hexOf(p.bg)) { x.fillStyle = '#' + hexOf(p.bg); x.fillRect(cx, ty - fs * .12, p.w + .5, fs * 1.24); }
+        x.fillStyle = p.h ? '#1a5fb4' : (p.c && hexOf(p.c) ? '#' + hexOf(p.c) : color); x.fillText(p.t, cx, ty);
+        if (p.h) { x.fillRect(cx, ty + fs * 1.02, p.w, Math.max(1, S * .7)); LK.push({ x: cx, y, w: p.w, h, u: p.h }); }
+        cx += p.w;
+      }
       y += h;
     }
     y += gap * S;
@@ -196,43 +221,64 @@ async function buildPdf(recs) {
       else if (k.t === 'li') C.item = short((k.mark === '•' ? '' : k.mark + ' ') + kt);
       else if (k.t === 'p') C.item = short(kt);
       if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 18, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: '#666', gap: 10 }); }
-      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: k.runs.map(r => r.t).join('').trim(), b: true }], { sz: 13.5, lh: 1.4, color: '#b4463c', gap: 2 }); x.fillStyle = '#e8b4ae'; x.fillRect(MX, y, CW, 1.2 * S); y += 8 * S; }
-      else if (k.t === 'h3') text([{ t: k.runs.map(r => r.t).join('').trim(), b: true }], { sz: 12, lh: 1.5, gap: 3, keep: 40 * S });
-      else if (k.t === 'p') text(k.runs);
+      else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { sz: 14, lh: 1.5, gap: 4, al: k.al }); }
+      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 13.5, lh: 1.4, color: '#b4463c', gap: 2 }); x.fillStyle = '#e8b4ae'; x.fillRect(MX, y, CW, 1.2 * S); y += 8 * S; }
+      else if (k.t === 'h3') text(k.runs, { sz: 12, lh: 1.5, gap: 3, keep: 40 * S, al: k.al });
+      else if (k.t === 'p') text(k.runs, { al: k.al });
       else if (k.t === 'li') text(k.runs, { indent: 18 + k.lvl * 16, mark: k.mark, gap: 3 });
       else if (k.t === 'kv') text([{ t: k.k + '：', b: true }, ...linkRuns([{ t: k.v }])], { gap: 3, color: ink });
       else if (k.t === 'img') {
         const iw = k.im.naturalWidth, ih = k.im.naturalHeight; let w = CW * Math.min(100, k.w) / 100, h = w * ih / iw;
         const maxH = PH - MT - MB - 20 * S; if (h > maxH) { h = maxH; w = h * iw / ih; }
         if (y + h > PH - MB) newPage('cont');
-        x.drawImage(k.im, MX + (CW - w) / 2, y, w, h); y += h + 4 * S;
-        if (k.cap) text([{ t: k.cap }], { sz: 9, color: '#777', gap: 6 }); else y += 6 * S;
+        const ix = k.al === 'left' ? MX : k.al === 'right' ? MX + CW - w : MX + (CW - w) / 2;
+        IM.push({ im: k.im, x: ix, y, w, h }); y += h + 4 * S; // 圖片用原圖另外放進 PDF，比較清楚
+        if (k.cap) text([{ t: k.cap }], { sz: 9, color: '#777', gap: 6, al: k.al === 'center' ? 'center' : '' }); else y += 6 * S;
       }
     }
   }
-  if (cv) { pages.push(cv); plinks.push(LK); }
+  if (cv) { pages.push(cv); plinks.push(LK); pimgs.push(IM); }
   /* 頁尾：頁碼 */
   pages.forEach((p, i) => { const c = p.getContext('2d'); c.font = `400 ${8.5 * S}px ${FAM}`; c.fillStyle = '#999'; c.textBaseline = 'alphabetic'; const s = `Casevora-Notes　${i + 1} / ${pages.length}`; c.fillText(s, (PW - c.measureText(s).width) / 2, PH - 26 * S); });
-  const jpgs = await Promise.all(pages.map(p => new Promise(ok => p.toBlob(ok, 'image/jpeg', .9)).then(b => b.arrayBuffer()).then(a => new Uint8Array(a))));
-  return pdfFromJpegs(jpgs, PW, PH, plinks.map(L => L.map(a => ({ x: a.x / S, y: 842 - (a.y + a.h) / S, w: a.w / S, h: a.h / S, u: a.u }))));
+  const jpgs = await Promise.all(pages.map(p => new Promise(ok => p.toBlob(ok, 'image/jpeg', .92)).then(b => b.arrayBuffer()).then(a => new Uint8Array(a))));
+  const cache = new Map();
+  const ims = [];
+  for (const L of pimgs) {
+    const row = [];
+    for (const a of L) {
+      if (!cache.has(a.im)) {
+        let w = a.im.naturalWidth, h = a.im.naturalHeight; const k = Math.min(1, 2400 / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(a.im, 0, 0, w, h);
+        const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); cache.set(a.im, { data: new Uint8Array(await b.arrayBuffer()), pw: w, ph: h });
+      }
+      row.push({ ...cache.get(a.im), x: a.x / S, y: 842 - (a.y + a.h) / S, w: a.w / S, h: a.h / S });
+    }
+    ims.push(row);
+  }
+  return pdfFromJpegs(jpgs, PW, PH, plinks.map(L => L.map(a => ({ x: a.x / S, y: 842 - (a.y + a.h) / S, w: a.w / S, h: a.h / S, u: a.u }))), ims);
 }
-function pdfFromJpegs(jpgs, w, h, links = []) {
+function pdfFromJpegs(jpgs, w, h, links = [], imgs = []) {
   const pu = u => u.replace(/[^\x21-\x7e]/g, c => encodeURIComponent(c)).replace(/[()\\]/g, '\\$&');
   const annots = L => L && L.length ? ' /Annots [' + L.map(a => `<< /Type /Annot /Subtype /Link /Rect [${a.x.toFixed(1)} ${a.y.toFixed(1)} ${(a.x + a.w).toFixed(1)} ${(a.y + a.h).toFixed(1)}] /Border [0 0 0] /A << /S /URI /URI (${pu(a.u)}) >> >>`).join(' ') + ']' : '';
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const add = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
   const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
-  const N = jpgs.length, kids = jpgs.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  const image = (n, data, iw, ih) => obj(n, () => { add(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`); add(data); add('\nendstream'); });
+  let next = 3; const plan = jpgs.map((_, i) => ({ page: next++, cont: next++, bg: next++, ex: (imgs[i] || []).map(() => next++) }));
+  const total = next, N = jpgs.length;
   add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
   obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>`));
-  jpgs.forEach((j, i) => {
-    const p = 3 + i * 3, cs = `q 595 0 0 842 0 0 cm /Im0 Do Q`;
-    obj(p, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R${annots(links[i])} >>`));
-    obj(p + 1, () => add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-    obj(p + 2, () => { add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`); add(j); add('\nendstream'); });
+  obj(2, () => add(`<< /Type /Pages /Kids [${plan.map(P => `${P.page} 0 R`).join(' ')}] /Count ${N} >>`));
+  plan.forEach((P, i) => {
+    const ex = imgs[i] || [];
+    const cs = 'q 595 0 0 842 0 0 cm /Im0 Do Q' + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
+    const xo = `/Im0 ${P.bg} 0 R` + P.ex.map((n, k) => ` /Im${k + 1} ${n} 0 R`).join('');
+    obj(P.page, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << ${xo} >> >> /Contents ${P.cont} 0 R${annots(links[i])} >>`));
+    obj(P.cont, () => add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    image(P.bg, jpgs[i], w, h);
+    ex.forEach((e, k) => image(P.ex[k], e.data, e.pw, e.ph));
   });
-  const xref = len, total = 3 + N * 3;
+  const xref = len;
   add(`xref\n0 ${total}\n0000000000 65535 f \n` + Array.from({ length: total - 1 }, (_, i) => String(offs[i + 1]).padStart(10, '0') + ' 00000 n \n').join(''));
   add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
