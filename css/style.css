@@ -236,3 +236,10 @@ input[type=range]{width:100%;min-height:0;padding:0;border:0;background:none;acc
 .gx-bar{display:inline-block;height:8px;border-radius:4px;background:var(--brand)}
 @media(max-width:600px){.mg-step{grid-template-columns:minmax(0,1fr)}.gcard{padding:12px}}
 .n-home{--mc:var(--brand);border-left-color:var(--mc)!important}
+/* 跳出視窗：固定淺色底，不受瀏覽器或 claude.ai 深色模式影響 */
+:root{color-scheme:light}
+.dlg{background:#fff;color:var(--ink);--mc:var(--brand);border:2px solid var(--line);border-radius:20px}
+.dlg h2,.dlg p,.dlg label{color:var(--ink)}.dlg .muted{color:var(--soft)}
+.dlg .btn{background:#fff;color:var(--ink)}.dlg .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.dlg input:not([type=checkbox],[type=radio]),.dlg select,.dlg textarea{background:#fff;color:var(--ink)}
+.dlg::backdrop{background:rgba(40,30,30,.45)}
