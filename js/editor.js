@@ -17,7 +17,25 @@ const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格�
 const figHTML = x => `<figure data-fid="${x.id}" data-w="100" data-align="center"><img data-fid="${x.id}"><figcaption></figcaption></figure>`;
 
 function mountRich(root) { $$('.rich', root).forEach(el => { prepFigs(el); hydrate(el); }); }
+/* 圖片如果被包在清單項目或段落裡，游標會點不到旁邊的字，所以把圖片移到外面，自成一段 */
+function liftFigs(ed) {
+  let prevTop = null, prevFig = null;
+  $$('figure', ed).forEach(f => {
+    if (f.parentNode === ed || f.parentElement.closest('td,th,aside,figcaption')) return;
+    let top = f; while (top.parentNode && top.parentNode !== ed) top = top.parentNode;
+    if (top.parentNode !== ed) return;
+    if (top === prevTop && prevFig) { prevFig.after(f); prevFig = f; return; }
+    const li = f.closest('li'), holder = f.parentElement;
+    if (li && li.parentElement === top && li.nextElementSibling) {
+      const rest = document.createElement(top.tagName); if (top.tagName === 'OL') rest.start = (top.start || 1) + [...top.children].indexOf(li) + 1;
+      while (li.nextElementSibling) rest.append(li.nextElementSibling); top.after(rest);
+    }
+    top.after(f); prevTop = top; prevFig = f;
+    if (holder && holder !== li && holder.tagName === 'P' && !holder.textContent.trim() && !$('img', holder)) holder.remove();
+  });
+}
 function prepFigs(ed) {
+  liftFigs(ed);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
@@ -323,8 +341,8 @@ document.addEventListener('click', async e => {
   pasteCutFig(target || ed);
 });
 async function pasteCutFig(ed) {
-  document.execCommand('insertHTML', false, CUT_FIG + '<p><br></p>'); CUT_FIG = ''; cutKeep(''); cutBar(); navigator.clipboard?.writeText('').catch(() => {});
-  prepFigs(ed); await hydrate(ed); edChanged(ed); toast('已貼上圖片');
+  const h = CUT_FIG; CUT_FIG = ''; cutKeep(''); cutBar(); navigator.clipboard?.writeText('').catch(() => {});
+  await insertBlock(h, ed); toast('已貼上圖片');
 }
 document.addEventListener('keydown', e => {
   if (!FIG || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'x' || e.target.closest?.('figcaption,input,textarea')) return;

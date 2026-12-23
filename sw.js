@@ -1,5 +1,5 @@
 /* 有網路時先抓最新版，沒網路才用存起來的版本。只處理自己的快取，不碰同網域其他網站 */
-const PRE = 'casevora-notes-', V = PRE + 'v30';
+const PRE = 'casevora-notes-', V = PRE + 'v31';
 const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', ...['look', 'util', 'schema', 'db', 'files', 'editor', 'export', 'backup', 'ai', 'cloud', 'record', 'trade', 'market', 'guide', 'pages', 'stats', 'quick', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PRE) && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
