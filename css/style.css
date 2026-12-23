@@ -340,4 +340,4 @@ html.hasbg #main>.muted,html.hasbg #main>p,html.hasbg .ph+.muted{background:rgba
 html.sidemini #side nav .n-quick{justify-content:center;padding-inline:0}html.sidemini #side nav .n-quick b{display:none}
 
 /* 清單項目裡的圖片 */
-.rich li>figure,.reader li>figure{margin:.5em 0 .6em}
+.rich li>figure,.reader li>figure{margin-block:.5em .6em}
