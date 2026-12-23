@@ -327,3 +327,10 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .pickbar .btn[disabled],.pickbar .link[disabled]{opacity:.45;cursor:not-allowed}
 .row{position:relative}.row .pk{display:flex;align-items:center;padding:0 0 0 12px;cursor:pointer}.row .pk input{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
 .row.picked{background:rgba(255,236,180,.45)}
+
+/* 有背景圖時：卡片最少保留六成白底並加一點模糊，卡片外的字加白色光暈，不管圖片深淺都看得清楚 */
+html.hasbg #main :is(.panel,.rows,.empty,.stats a,.gcard,.phelp,.filters,.pickbar,.alert,.pbar,.sheet){-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+html.hasbg :is(#main,#side,#top){text-shadow:0 0 2px rgba(255,255,255,.95),0 0 6px rgba(255,255,255,.85)}
+html.hasbg :is(#main,#side,#top) :is(.btn.pri,.btn.dk,.atag,.badge,mark,.gx-b.dk,.toast,button.on,.chips button.on,img,svg){text-shadow:none}
+html.hasbg .ph h1{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+html.hasbg #main>.muted,html.hasbg #main>p,html.hasbg .ph+.muted{background:rgba(255,255,255,.9);border-radius:10px;padding:6px 12px;display:inline-block}

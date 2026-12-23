@@ -32,7 +32,7 @@ function addCSS(id, href) { if (document.getElementById(id)) return; const l = d
 function paintLook() {
   const T = THEMES[LOOK.theme], F = FONTS[LOOK.font], st = document.documentElement.style;
   [['--ground', T.bg], ['--ink', T.ink], ['--soft', T.muted], ['--line', T.line], ['--brand', T.brand], ['--brand-d', T.brandD], ['--brand-soft', T.soft], ['--tint', T.tint], ['--hd1', T.hd1], ['--hd2', T.hd2], ['--hdink', T.hdInk || '#fff'], ['--font', F.css]].forEach(([k, v]) => st.setProperty(k, v));
-  st.setProperty('--ground-rgb', rgbOf(T.bg)); st.setProperty('--veil', (LOOK.veil / 100).toFixed(2)); st.setProperty('--cardA', (1 - LOOK.clear / 100).toFixed(2));
+  st.setProperty('--ground-rgb', rgbOf(T.bg)); st.setProperty('--veil', (LOOK.veil / 100).toFixed(2)); st.setProperty('--cardA', (1 - LOOK.clear / 100 * .45).toFixed(2));
   if (BGIMG) st.setProperty('--bgimg', `url("${BGIMG}")`); else st.removeProperty('--bgimg');
   document.documentElement.classList.toggle('hasbg', !!BGIMG);
   if (F.local) addCSS('lf-' + LOOK.font, F.local);
