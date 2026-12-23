@@ -39,15 +39,12 @@ open(f'{out}/{H}', 'w', encoding='utf-8').write(h)
 
 sub('js/app.js', '>資料只存在這台裝置的這個瀏覽器<', '>資料存在你的 claude.ai 帳號<')
 sub('js/app.js', "  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});\n", '')
-sub('js/pages.js', '筆記和圖片只存在這台裝置的這個瀏覽器，清除瀏覽資料就會不見。', '筆記和圖片會自動存到你的 claude.ai 帳號，電腦和手機打開這個網址就是同一份。')
 sub('js/pages.js', '筆記只存在這個瀏覽器，清除瀏覽資料就會消失。', '雲端版會自動存到 claude.ai 帳號，也可以下載一份備份放在電腦。')
 sub('js/pages.js', '>色調和字體只存在這台裝置，換手機或電腦要再選一次。', '>色調、字體和背景圖只存在這台裝置，換手機或電腦要再選一次。')
 sub('js/pages.js', "<h2>資料存在哪裡</h2><p>筆記、圖片和附件都存在<b>這台裝置的這個瀏覽器</b>裡（IndexedDB），不會上傳。GitHub Pages 只負責提供網頁，沒有雲端資料庫，所以換手機、換電腦或換瀏覽器，都看不到這裡的資料。</p>",
     "<h2>資料存在哪裡</h2><p>這是 claude.ai 雲端版：筆記、圖片和附件都存在<b>你自己的 claude.ai 帳號</b>裡，只有你看得到。電腦和手機登入同一個帳號、打開這個網址，就是同一份資料。GitHub 網址的版本是另外一份，兩邊不會互通，要搬資料請用下面的備份和還原。</p>")
 sub('js/pages.js', "<section class=\"panel\"><h2>跨裝置同步</h2><p>尚未啟用。要在另一台裝置使用，請先下載備份，再到那台裝置還原。</p></section>",
     "<section class=\"panel\"><h2>跨裝置同步</h2><p>已經開啟。右下角會顯示「已存到 claude.ai 帳號」。</p></section>")
-sub('js/pages.js', "'⚠️ 資料只在這台裝置的這個瀏覽器。請勿用無痕視窗，關掉資料就會消失。建議每週到「資料與備份」下載一次，並把檔案存到雲端硬碟或另一台電腦。'",
-    "'這是 claude.ai 雲端版，資料會自動存到你的 claude.ai 帳號。想多留一份，可以到「資料與備份」下載備份檔。'")
 # 雲端版不需要「請瀏覽器長期保留資料」
 sub('js/pages.js', "${kept || !navigator.storage?.persist ? '' : '<button class=\"btn\" data-act=\"persist\">請瀏覽器長期保留資料</button>'}", '')
 sub('js/pages.js', "${est ? `，這個網域約使用 ${showSize(est.usage || 0)}` : ''}。${kept ? '瀏覽器已答應長期保留資料。' : ''}", '。')

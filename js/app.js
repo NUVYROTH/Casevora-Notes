@@ -22,7 +22,7 @@ async function route() {
   const [p, id] = (location.hash.slice(2) || 'home').split('?')[0].split('/'), prm = new URLSearchParams(location.hash.split('?')[1] || '');
   shown = location.hash || '#/home'; drawNav(p); const M = $('#main');
   if (isType(p) && id) openRecord(p, id);
-  else { const h = isType(p) ? PAGES.list(p, prm) : await (Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? PAGES[p] : PAGES.home)(p, prm); if (my !== turn) return; M.innerHTML = h; window.scrollTo(0, 0); }
+  else { const h = isType(p) ? PAGES.list(p, prm) : await (Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? PAGES[p] : PAGES.home)(p, prm); if (my !== turn) return; M.innerHTML = h + (p === 'help' ? '' : guideBox(isType(p) ? 'list_' + p : Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? p : 'home')); window.scrollTo(0, 0); }
   if (p !== 'search') $('#q').value = ''; else $('#q').value = prm.get('q') || '';
   const n = [...NAV, ...NAV2].find(x => x[0] === p); document.title = (n ? n[2] + '｜' : '') + 'Casevora-Notes';
 }

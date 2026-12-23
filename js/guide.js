@@ -1,0 +1,145 @@
+/* 每一頁下方的使用說明（可收合）：左邊是畫面示意，金色數字對應右邊文字；上方「重要」提示列 */
+'use strict';
+const isCloud = () => typeof CLOUD !== 'undefined';
+const gN = k => `<span class="gx-n">${k}</span>`;
+const gB = (t, o = {}) => `<span class="gx-bn">${o.n ? gN(o.n) : ''}<span class="gx-b ${o.dk ? 'dk' : ''} ${o.ok ? 'ok' : ''} ${o.rd ? 'rd' : ''} ${o.hl ? 'hl' : ''}">${t}</span></span>`;
+const gIn = (t, hl) => `<span class="gx-in ${hl ? 'hl' : ''}">${t || ''}</span>`;
+const gC = (inner, title) => `<div class="gx-c">${title ? `<div class="gx-t">${title}</div>` : ''}${inner}</div>`;
+const gR = inner => `<div class="gx-row">${inner}</div>`;
+const gK = (n, l, c = '') => `<span class="gx-k ${c}">${n}<small>${l}</small></span>`;
+const gStep = (n, t, mock, body) => `<div class="mg-step"><div class="gx">${mock}</div><div class="mg-txt"><div class="mg-h"><span class="no">${n}</span>${t}</div>${body}</div></div>`;
+const gDash = t => `<div class="gx-dash">${t}</div>`;
+
+/* 注意事項：每一頁說明最上面、使用說明頁最上面都會列 */
+const NOTES = () => isCloud() ? [
+  '這是 <b>claude.ai 雲端版</b>：筆記、圖片和附件存在你自己的 claude.ai 帳號，只有你看得到。電腦和手機登入同一個帳號、打開同一個網址，就是同一份。',
+  '右下角會顯示「☁️ 已存到 claude.ai 帳號」。出現「⚠️」時表示有修改沒存上去，請檢查網路後再改一次。',
+  '跟 <b>GitHub 網址版</b>的資料<b>不互通</b>。要搬資料：在一邊按「下載備份」，到另一邊「還原備份」。',
+  'claude.ai 版本不能列印成 PDF，要列印請用 GitHub 網址版，或匯出成 Word。',
+  '盈虧比、手數的計算只供記錄與比較，<b>不是買賣建議</b>。'
+] : [
+  '資料只存在<b>這台裝置的這個瀏覽器</b>，不會自動同步到其他電腦或手機。',
+  '<b>請勿用無痕視窗</b>，關掉視窗資料就會不見；清除瀏覽資料前，先到「資料與備份」下載備份。',
+  '建議每週按一次「下載備份」，把檔案存到雲端硬碟或另一台電腦。換電腦時用「還原備份」搬過去。',
+  '盈虧比、手數的計算只供記錄與比較，<b>不是買賣建議</b>。'
+];
+const IMPORTANT = () => isCloud() ? '雲端版 · 存在你的 claude.ai 帳號 · 只有你看得到 · 跟 GitHub 網址版不互通' : '本機儲存 · 僅在此裝置此瀏覽器有效 · 請勿用無痕視窗 · 定期下載備份';
+const importantBar = () => `<div class="alert alert1 imp" role="note"><span class="atag">重要</span><div class="a1">${IMPORTANT()}</div><button type="button" class="alink" data-act="openGuide">查看使用說明</button></div>`;
+const notesBox = (list = NOTES()) => `<div class="gnote"><b>注意事項</b><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+
+const saveStep = n => gStep(n, '存檔', gC(gR(`<span class="gx-s" style="flex:1">已保存 12:05</span>${gB('💾 儲存', { dk: 1, hl: 1, n: 1 })}`) + gR(`<span class="gx-seg"><i class="on">編輯</i><i>閱讀</i></span>${gN(2)}`)),
+  `<p>停下來約一秒就會<b>自動保存</b>，上方會顯示保存時間；想確定存好，也可以按「💾 儲存」${gN(1)}。</p><p>「閱讀」${gN(2)}會用整理好的版面顯示，方便複習。</p><p class="muted small">還沒存好就離開，會先問你。</p>`);
+const pasteStep = (n, title, where) => gStep(n, title, gC(gR(`${gB('＋ 上傳檔案', { n: 1 })}`) + gDash('📋 點一下這裡，再按 Ctrl+V 貼上') + gR(`${gN(2)}<span class="gx-ph"></span><span class="gx-ph b"></span>`)),
+  `<p>按「＋ 上傳檔案」${gN(1)}選圖片，可以一次選好幾張，也可以把圖片拖進來。</p><p>💻 截圖後，<b>先點一下${where}那一格</b>，再按 <b>Ctrl+V</b> 就貼進來${gN(2)}。點圖片可以放大看。</p>`);
+
+const GUIDES = {
+  home: { t: '首頁使用說明', steps: () => [
+    gStep(1, '看數字卡', gC(gR(`${gK(2, '直播筆記')}${gK(1, '持倉中', 'b')}${gK('60%', '勝率', 'ok')}${gN(1)}`)),
+      `<p>數字卡點一下${gN(1)}，就會打開那一類的清單（例：點「持倉中」只列持倉中的交易單）。</p><p class="muted small">勝率只算「已出場」而且結果是止盈或止損的單。</p>`),
+    gStep(2, '新增筆記', gC(gR(`${gB('＋ 新增直播筆記', { dk: 1, hl: 1, n: 1 })}${gB('＋ 新增上課筆記')}${gB('＋ 新增交易單')}`)),
+      `<p>看完直播按「＋ 新增直播筆記」${gN(1)}；上完課按「＋ 新增上課筆記」；每做一筆交易按「＋ 新增交易單」。</p>`),
+    gStep(3, '打開最近的紀錄', gC(gR(`<span class="gx-s" style="flex:1">20261223-001</span>${gB('持倉中')}<span class="gx-s">12/23</span>${gN(1)}`), '最近新增'),
+      `<p>「最近新增」「最近更新」點標題${gN(1)}就會打開那一篇。</p><p class="muted small">直播筆記裡還沒打勾的「待執行事項」也會列在首頁下面。</p>`),
+    gStep(4, '下載備份', gC(gR(`<span class="gx-s" style="flex:1">資料還沒有備份過</span>${gB('下載備份', { hl: 1, n: 1 })}`)),
+      `<p>出現黃色提醒時，按「下載備份」${gN(1)}存一份到電腦。${isCloud() ? '雲端版會自動存到 claude.ai 帳號，備份是多留一份。' : '資料只在這個瀏覽器，備份很重要。'}</p>`)
+  ] },
+  list_live: { t: '直播重點清單使用說明', steps: () => [
+    gStep(1, '新增直播筆記', gC(gR(`<b style="flex:1">直播重點</b>${gB('＋ 新增直播筆記', { dk: 1, hl: 1, n: 1 })}`)),
+      `<p>每看完一場直播，按「＋ 新增直播筆記」${gN(1)}。分類預設是「<b>復盤＋今日規劃</b>」，日期預設今天。</p>`),
+    gStep(2, '搜尋、篩選', gC(gR(gIn('🔍 搜尋標題、內文', 1) + gN(1)) + gR(`${gIn('分類 ▾')}${gIn('日期')}${gN(2)}`)),
+      `<p>搜尋框${gN(1)}可以找標題和內文；展開篩選${gN(2)}可以只看某個分類或某段日期。</p>`),
+    gStep(3, '打開一篇', gC(gR(`<span class="gx-s" style="flex:1"><b>12/23 黃金復盤</b></span>${gN(1)}`)),
+      `<p>點標題${gN(1)}打開。進去後上方可以切換「編輯」和「閱讀」。</p>`)
+  ] },
+  list_class: { t: '上課重點清單使用說明', steps: () => [
+    gStep(1, '新增上課筆記', gC(gR(`<b style="flex:1">上課重點</b>${gB('＋ 新增上課筆記', { dk: 1, hl: 1, n: 1 })}`)),
+      `<p>每上完一堂課，按「＋ 新增上課筆記」${gN(1)}，填課程名稱和日期。</p>`),
+    gStep(2, '搜尋、篩選、打開', gC(gR(gIn('🔍 搜尋', 1) + gN(1)) + gR(`<span class="gx-s" style="flex:1"><b>SMC 基礎第 3 堂</b></span>${gN(2)}`)),
+      `<p>搜尋框${gN(1)}可以找標題和內文，篩選可以選分類和日期；點標題${gN(2)}打開。</p>`)
+  ] },
+  list_ticket: { t: '開單紀錄使用說明', steps: () => [
+    gStep(1, '新增交易單', gC(gR(`<b style="flex:1">開單紀錄</b>${gB('＋ 新增交易單', { dk: 1, hl: 1, n: 1 })}`)),
+      `<p>每做一筆交易，按「＋ 新增交易單」${gN(1)}。編號會自動用今天的日期加流水號（例：<b>20261223-001</b>）。</p>`),
+    gStep(2, '依狀態看', gC(gR(`${gB('全部')}${gB('計畫中')}${gB('持倉中', { dk: 1, hl: 1, n: 1 })}${gB('已出場')}`)),
+      `<p>上面的標籤${gN(1)}可以只看「計畫中」「持倉中」或「已出場」。</p><p class="muted small">還沒進場是計畫中；加第一筆追蹤紀錄會自動變持倉中；填了出場結果會變已出場。</p>`),
+    gStep(3, '篩選、打開', gC(gR(`${gIn('商品 ▾', 1)}${gIn('結果 ▾')}${gN(1)}`) + gR(`<span class="gx-s" style="flex:1"><b>USDJPY</b> 做空</span>${gN(2)}`)),
+      `<p>可以用商品、結果篩選${gN(1)}；點商品名稱${gN(2)}打開那張單。</p>`)
+  ] },
+  rec_live: { t: '直播筆記使用說明', note: ['盈虧比計算只供記錄與比較，不是買賣建議。'], steps: () => [
+    gStep(1, '填直播資料', gC(gR(gIn('直播標題：12/23 黃金復盤', 1)) + gR(`${gIn('2026/12/23')}${gIn('復盤＋今日規劃 ▾', 1)}${gN(1)}`)),
+      `<p>填標題、YouTube 網址、主講者。分類預設「<b>復盤＋今日規劃</b>」${gN(1)}，日期預設今天。</p>`),
+    gStep(2, '寫重點、貼老師的圖', gC(gR(`${gB('📈 套用行情範本', { n: 2 })}`) + gDash('📋 點進「直播重點」，再按 Ctrl+V 貼上') + gR(`${gN(1)}<span class="gx-ph"></span>`)),
+      `<p>點進「直播重點」的框，截圖或複製老師的圖後按 <b>Ctrl+V</b>${gN(1)}，圖就會貼在游標的位置。也可以按工具列的「🖼️ 圖片」或把圖拖進來。</p><p>「📈 套用行情範本」${gN(2)}會依商品建立復盤、做多、做空三段。</p>`),
+    gStep(3, '插入術語', gC(gR(`${gB('🏷️ 術語', { hl: 1, n: 1 })}`) + gR(`${gB('✕ 收起')}${gB('時間週期', { dk: 1, n: 2 })}${gB('市場結構')}`) + gR(`${gB('1H')}${gB('15m', { hl: 1, n: 3 })}${gB('4H')}`)),
+      `<p>按工具列的「🏷️ 術語」${gN(1)}，先點分類${gN(2)}，再點術語${gN(3)}，就會插入到游標的位置。用完按「✕ 收起」。</p><p class="muted small">術語可以在「設定 → 常用術語」自己加、改、刪、調順序。</p>`),
+    gStep(4, '算盈虧比', gC(gR(`${gIn('進場 1.0850')}${gIn('停損 1.0830')}${gIn('止盈 1.0900')}`) + gR(`<b class="gx-s" style="color:var(--ink)">盈虧比 2.5：1</b>${gN(1)}`)),
+      `<p>在「盈虧比計算」按新增，選做多或做空，填進場、停損、止盈價，就會算出盈虧比${gN(1)}和打平勝率。</p><p>填「最多願意賠多少」會幫你算倉位；不填也可以。按「🎯 從筆記帶入價位」可以把筆記裡寫的價位直接帶進來。</p>`),
+    gStep(5, '待執行事項', gC(gR(`${gIn('要做什麼？按 Enter 新增', 1)}${gN(1)}`) + gR(`<span class="gx-ck">✓</span><span class="gx-s">回測這週的 FVG 進場</span>`)),
+      `<p>看完直播想做的事（例：回測某個進場方式、下週要看的價位）寫在這裡${gN(1)}，按 Enter 新增，做完打勾。</p><p class="muted small">還沒打勾的會列在首頁。用不到可以不寫。</p>`),
+    gStep(6, '逐字稿與 AI 整理', gC(gR(gIn('貼上逐字稿', 1)) + gR(`${gB('✨ AI 整理', { hl: 1, n: 1 })}${gB('📋 複製', { n: 2 })}`)),
+      `<p>到 YouTube 影片說明欄按「顯示逐字稿」，複製後貼進來。</p><p>按「✨ AI 整理」${gN(1)}，網站會把逐字稿和筆記組成一段提示詞；按「複製」${gN(2)}，貼到 ChatGPT 或 Claude 的對話框，再把它整理好的內容貼回筆記。</p>`),
+    saveStep(7)
+  ] },
+  rec_class: { t: '上課筆記使用說明', steps: () => [
+    gStep(1, '填課程資料', gC(gR(gIn('課程名稱：SMC 基礎第 3 堂', 1)) + gR(`${gIn('2026/12/23')}${gIn('分類 ▾')}${gN(1)}`)),
+      `<p>填課程名稱、日期、講師，選分類${gN(1)}。日期欄空著時點一下會先帶今天。</p>`),
+    gStep(2, '寫上課重點', gC(gDash('📋 點進「上課重點」，再按 Ctrl+V 貼上') + gR(`${gB('標題')}${gB('• 清單')}${gB('▦ 表格')}${gN(1)}`)),
+      `<p>重點寫在「上課重點」。工具列${gN(1)}可以設定標題、顏色、清單、表格；截圖可以直接 <b>Ctrl+V</b> 貼進來。</p>`),
+    pasteStep(3, '放課程截圖、講義', '圖片欄'),
+    saveStep(4)
+  ] },
+  rec_ticket: { t: '交易單使用說明', note: ['盈虧比、手數的計算只供記錄與比較，不是買賣建議。'], steps: () => [
+    gStep(1, '基本資料', gC(gR(`${gIn('20261223-001')}${gIn('日內 ▾', 1)}${gN(1)}`) + gR(`${gB('做多')}${gB('做空', { dk: 1, n: 2 })}${gIn('USDJPY')}`)),
+      `<p>交易編號會自動產生，交易類別預設「<b>日內</b>」${gN(1)}，可以改。選做多或做空${gN(2)}，填商品和週期。</p>`),
+    gStep(2, '進場依據', gC(gR(`${gB('CISD', { dk: 1, n: 1 })}${gB('流動性獵取')}${gB('3m 結構改變')}`) + gR(`${gB('看 4 分位')}${gB('＋ 新增常用', { hl: 1, n: 2 })}`)),
+      `<p>點常用選項${gN(1)}就會加進「進場依據」，再點一次拿掉；也可以直接打字。</p><p>按「＋ 新增常用」${gN(2)}可以加自己的選項，下次就能直接點。也可以到「設定 → 常用進場依據」管理。</p>`),
+    gStep(3, '價位與手數', gC(gR(`${gIn('進場 150.20')}${gIn('停損 150.50')}${gIn('止盈 149.60')}`) + gR(`<b class="gx-s" style="color:var(--ink)">計畫盈虧比 2 R</b>${gN(1)}${gIn('手數（選填）')}${gN(2)}`)),
+      `<p>填進場價、停損價、止盈價，就會自動算出計畫盈虧比${gN(1)}。</p><p>下單手數${gN(2)}是<b>選填</b>，不會算可以空著，不影響盈虧比。</p>`),
+    pasteStep(4, '進場截圖', '「進場截圖」'),
+    gStep(5, '持倉追蹤', gC(gR(`${gIn('2026/12/23')}${gIn('移動停損 ▾', 1)}`) + gR(gIn('價格回到 FVG，停損移到進場價')) + gR(`${gB('加入追蹤紀錄', { dk: 1, hl: 1, n: 1 })}`)),
+      `<p>加碼、減碼、移動停損時，寫一句再按「加入追蹤紀錄」${gN(1)}，會依時間排好。加第一筆後狀態會變「持倉中」。</p>`),
+    gStep(6, '出場結果', gC(gR(`${gIn('出場價 149.90', 1)}`) + gR(`${gB('止盈', { ok: 1, n: 1 })}${gB('止損')}${gB('保本')}${gB('手動出場')}`) + gR(`<b class="gx-s" style="color:var(--ink)">實際盈虧比 1 R</b>${gN(2)}`)),
+      `<p>出場後填出場價，選結果${gN(1)}，會算出實際盈虧比${gN(2)}。「出場截圖」一樣可以 Ctrl+V 貼上。</p>`),
+    gStep(7, '交易檢討', gC(gR(gIn('做對的地方', 1)) + gR(gIn('做錯的地方')) + gR(gIn('下次要改進'))),
+      `<p>寫下做對、做錯和下次要改進的地方，複習時最有用。</p>`),
+    saveStep(8)
+  ] },
+  data: { t: '資料與備份使用說明', steps: () => [
+    gStep(1, '下載備份', gC(gR(`${gB('下載備份', { dk: 1, hl: 1, n: 1 })}`)),
+      `<p>按「下載備份」${gN(1)}，所有文字、圖片、附件和設定會存成一個 JSON 檔。${isCloud() ? '雲端版會先跳出確認視窗，按同意才會下載。' : '建議每週一次，存到雲端硬碟或另一台電腦。'}</p>`),
+    gStep(2, '還原備份', gC(gR(`${gB('選擇備份檔', { hl: 1, n: 1 })}`) + gR(`${gB('合併', { n: 2 })}${gB('完全取代', { rd: 1 })}`)),
+      `<p>按「選擇備份檔」${gN(1)}，可以先看內容，再選「合併」${gN(2)}（保留現有的，加上備份裡的）或「完全取代」。</p><p class="muted small">在 GitHub 網址版和 claude.ai 雲端版之間搬資料，也是用這兩個按鈕。</p>`)
+  ] },
+  trash: { t: '回收桶使用說明', steps: () => [
+    gStep(1, '還原或永久刪除', gC(gR(`<span class="gx-s" style="flex:1">📋 USDJPY</span>${gB('還原', { hl: 1, n: 1 })}${gB('永久刪除', { rd: 1, n: 2 })}`)),
+      `<p>刪除的紀錄會先放在這裡。按「還原」${gN(1)}會回到原本的清單；「永久刪除」${gN(2)}就救不回來了。</p>`)
+  ] },
+  settings: { t: '設定使用說明', steps: () => [
+    gStep(1, '色調、字體', gC(gR(`${gB('🦎 森林綠', { hl: 1, n: 1 })}${gB('🌸 櫻花粉')}`) + gR(`${gB('全瀨體', { n: 2 })}${gB('馬路口圓體')}`)),
+      `<p>點色調${gN(1)}會換整個網站的顏色和吉祥物；點字體${gN(2)}換字型。只存在這台裝置。</p>`),
+    gStep(2, '背景圖片', gC(gR(`${gB('選擇圖片', { hl: 1, n: 1 })}`) + gR(`<span class="gx-s">背景淡化</span><span class="gx-bar" style="width:50%"></span>${gN(2)}`) + gR(`<span class="gx-s">卡片透明度</span><span class="gx-bar" style="width:30%"></span>${gN(3)}`)),
+      `<p>按「選擇圖片」${gN(1)}放一張背景圖。「背景淡化」${gN(2)}越低背景越清楚；「卡片透明度」${gN(3)}越高越看得到背景。</p>`),
+    gStep(3, '分類、常用進場依據', gC(gR(`${gB('復盤＋今日規劃 ×')}${gB('＋ 新增分類', { n: 1 })}`) + gR(`${gB('CISD ×')}${gB('＋ 新增', { n: 2 })}`)),
+      `<p>三種筆記的分類${gN(1)}、交易單的常用進場依據${gN(2)}都在這裡加或移除。移除不會改到已經寫好的紀錄。</p>`),
+    gStep(4, '常用術語', gC(gR(`<b class="gx-s" style="color:var(--ink);flex:1">時間週期</b>${gB('改名', { n: 1 })}`) + gR(`<span class="gx-s" style="flex:1">15m</span>${gB('↑')}${gB('↓')}${gB('編輯', { n: 2 })}${gB('刪除', { rd: 1 })}`) + gR(`${gIn('新增術語', 1)}${gB('＋ 加入', { n: 3 })}`)),
+      `<p>術語分成幾類，分類可以改名、上下移${gN(1)}；每個術語可以上下移、編輯、刪除${gN(2)}；在下面的框打字按「＋ 加入」${gN(3)}。</p>`),
+    gStep(5, 'AI 整理', gC(gR(`<span class="gx-s">進階：自己架設的 AI 後端（一般不用填）</span>${gN(1)}`)),
+      `<p>AI 整理<b>不用設定</b>就能用。「進階」${gN(1)}只給自己另外架設的後端用，<b>不能填 ChatGPT 或 Claude 的網址</b>。</p>`)
+  ] },
+  search: { t: '搜尋使用說明', steps: () => [
+    gStep(1, '全文搜尋', gC(gR(`${gIn('FVG', 1)}${gB('搜尋', { dk: 1, n: 1 })}`) + gR(`<span class="gx-s" style="flex:1">📺 12/23 黃金復盤</span>${gN(2)}`)),
+      `<p>在最上面的搜尋框打字，按「搜尋」${gN(1)}，會同時找三種筆記的標題、內文、分類和標籤；點標題${gN(2)}打開。</p>`)
+  ] }
+};
+const GUIDE_KEY = 'casevoraNotes_guide_';
+function guideBox(k, forceOpen = false) {
+  const g = GUIDES[k]; if (!g) return '';
+  let open = forceOpen; if (!open) try { open = localStorage.getItem(GUIDE_KEY + k) === '1'; } catch (e) { open = false; }
+  const notes = [...(['home', 'data'].includes(k) ? NOTES() : []), ...(g.note || [])];
+  return `<div class="gcard" id="guideCard"><details class="gdet" data-guide="${k}" ${open ? 'open' : ''}><summary><b>📖 ${g.t}</b><span class="muted small">（點這裡展開／收合）</span></summary>${notes.length ? notesBox(notes) : ''}<div class="mg-grid">${g.steps().join('')}</div></details></div>`;
+}
+document.addEventListener('toggle', e => { const k = e.target.dataset?.guide; if (k) try { localStorage.setItem(GUIDE_KEY + k, e.target.open ? '1' : '0'); } catch (x) { /* 無痕模式 */ } }, true);
+Object.assign(ACT, { openGuide() { const d = $('details.gdet'); if (!d) return; d.open = true; $('#guideCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+/* 使用說明頁：注意事項＋全部說明 */
+const helpPage = () => `<section class="panel"><h2>注意事項</h2><ul class="nlist">${NOTES().map(x => `<li>${x}</li>`).join('')}</ul></section>`
+  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');
