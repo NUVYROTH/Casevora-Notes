@@ -69,17 +69,17 @@ function donut(parts) {
 }
 /* 折線圖：各細分期間的直播、上課、交易單數 */
 function lineChart(B, series) {
-  const W = 640, H = 200, L = 34, Rt = 10, Tp = 12, Bt = 34, max = Math.max(1, ...series.flatMap(s => s.v)), n = B.length;
-  const x = i => L + (n === 1 ? (W - L - Rt) / 2 : i * (W - L - Rt) / (n - 1)), y = v => Tp + (H - Tp - Bt) * (1 - v / max);
+  const W = 960, H = 220, L = 40, Rt = 50, Tp = 12, Bt = 34, max = Math.max(1, ...series.flatMap(s => s.v)), n = B.length;
+  const x = i => L + 40 + (n === 1 ? (W - L - Rt - 40) / 2 : i * (W - L - Rt - 40) / (n - 1)), y = v => Tp + (H - Tp - Bt) * (1 - v / max);
   const ticks = [...new Set([0, Math.round(max / 2), max])];
   return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="數量趨勢">${ticks.map(t => `<line x1="${L}" x2="${W - Rt}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="currentColor">${t}</text>`).join('')}
   ${B.map((b, i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="${n > 8 ? 10 : 11}" fill="currentColor">${esc(b.l)}</text>`).join('')}
-  ${series.map(s => `<polyline points="${s.v.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5"/>${s.v.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.c}" stroke="#fff" stroke-width="1.5"><title>${esc(B[i].l)} ${s.l}：${v}</title></circle>`).join('')}`).join('')}</svg>
+  ${series.map((s, k) => `<polyline points="${s.v.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${s.c}" stroke-width="${7 - k * 2.2}" stroke-opacity="${k ? 1 : .55}" stroke-linejoin="round"/>${s.v.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.c}" stroke="#fff" stroke-width="1.5"><title>${esc(B[i].l)} ${s.l}：${v}</title></circle>`).join('')}`).join('')}</svg>
   <div class="lcleg">${series.map(s => `<span><i style="background:${s.c}"></i>${s.l} ${s.v.reduce((a, b) => a + b, 0)}</span>`).join('')}</div>`;
 }
 function pnlChart(B, vals) {
   if (vals.every(v => v === null)) return '<p class="muted small">這段期間沒有填「損益金額」的已出場交易單。</p>';
-  const W = 640, H = 180, L = 50, Tp = 12, Bt = 34, mx = Math.max(1, ...vals.map(v => Math.abs(v || 0))), n = B.length, bw = (W - L - 10) / n, y0 = Tp + (H - Tp - Bt) / 2, sc = (H - Tp - Bt) / 2 / mx;
+  const W = 960, H = 200, L = 60, Tp = 12, Bt = 34, mx = Math.max(1, ...vals.map(v => Math.abs(v || 0))), n = B.length, bw = (W - L - 10) / n, y0 = Tp + (H - Tp - Bt) / 2, sc = (H - Tp - Bt) / 2 / mx;
   return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="損益"><line x1="${L}" x2="${W - 10}" y1="${y0}" y2="${y0}" stroke="var(--soft)"/><text x="${L - 6}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="currentColor">0</text><text x="${L - 6}" y="${Tp + 8}" text-anchor="end" font-size="11" fill="currentColor">${stN(mx, 0)}</text>
   ${vals.map((v, i) => { const cx = L + i * bw; const lab = `<text x="${cx + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="${n > 8 ? 10 : 11}" fill="currentColor">${esc(B[i].l)}</text>`; if (!v) return lab; const h = Math.abs(v) * sc; return `<rect x="${cx + bw * .2}" width="${bw * .6}" y="${v > 0 ? y0 - h : y0}" height="${Math.max(1, h)}" rx="3" fill="${v > 0 ? '#1b8a4a' : '#c8372d'}"><title>${esc(B[i].l)} 損益：${v > 0 ? '+' : ''}${stN(v)}</title></rect>${lab}`; }).join('')}</svg>`;
 }
@@ -94,7 +94,7 @@ function periodBar() {
   <div class="pnav"><button type="button" class="parr" data-act="stStep" data-v="-1" aria-label="上一期">◀</button>
   ${v.mode === 'w' ? `${ySel(wy, 'wy')}<select data-st="w" aria-label="哪一週">${weeks.map((s, i) => `<option value="${s}" ${s === v.w ? 'selected' : ''}>第 ${i + 1} 週 ${md(s)}–${md(addD(s, 6))}</option>`).join('')}</select>` : ySel(v.y, 'y')}
   ${v.mode === 'm' ? `<select data-st="m" aria-label="月份">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 === v.m ? 'selected' : ''}>${i + 1} 月</option>`).join('')}</select>` : ''}
-  <button type="button" class="parr" data-act="stStep" data-v="1" aria-label="下一期">▶</button></div><button type="button" class="btn" data-act="stToday">回到本期</button></div>`;
+  <button type="button" class="parr" data-act="stStep" data-v="1" aria-label="下一期">▶</button></div><button type="button" class="btn" data-act="stToday">今天這一期</button></div>`;
 }
 function statsPage() {
   const R = stRange(), all = live(), cur = all.filter(r => inR(r, R.from, R.to)), prev = all.filter(r => inR(r, R.pf, R.pt)), c = calc(cur), p = calc(prev); ST_LAST = cur;
