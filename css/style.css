@@ -341,3 +341,8 @@ html.sidemini #side nav .n-quick{justify-content:center;padding-inline:0}html.si
 
 /* 清單項目裡的圖片 */
 .rich li>figure,.reader li>figure{margin-block:.5em .6em}
+/* 清單項目裡的圖片：靠左／置中／靠右只移位置，不讓後面的項目繞在旁邊 */
+.rich li>figure[data-align],.reader li>figure[data-align]{float:none;clear:both}
+.rich li>figure[data-align=left],.reader li>figure[data-align=left]{margin-left:0;margin-right:auto}
+.rich li>figure[data-align=right],.reader li>figure[data-align=right]{margin-left:auto;margin-right:0}
+.rich li>figure[data-align=center],.reader li>figure[data-align=center]{margin-inline:auto}
