@@ -514,13 +514,13 @@ document.addEventListener('keydown', e => {
 });
 
 /* 字放大／縮小：選取的字一次跳一級（標準 → 大 → 更大 → 特大）；沒有選字時，整行一起變 */
-const FS_STEPS = ['0.85rem', '', '1.2rem', '1.4rem', '1.7rem'];
+const FS_STEPS = ['0.85em', '', '1.2em', '1.4em', '1.7em'];
 function fontStep(d) {
   const sel = getSelection(); if (!sel.rangeCount || !CUR) return; const sy = window.scrollY; requestAnimationFrame(() => window.scrollTo(0, sy)); setTimeout(() => window.scrollTo(0, sy), 60);
   if (sel.isCollapsed) { const blk = caretEl()?.closest('li,p,h2,h3,td,th'); if (!blk || !CUR.contains(blk)) return toast('先選取要放大的字', 'bad'); const r = document.createRange(); r.selectNodeContents(blk); sel.removeAllRanges(); sel.addRange(r); }
   const rg = sel.getRangeAt(0), anc = rg.commonAncestorContainer.nodeType === 1 ? rg.commonAncestorContainer : rg.commonAncestorContainer.parentElement;
   const inside = [...anc.querySelectorAll('span[style*="font-size"]')].find(x => rg.intersectsNode(x));
-  const cur = (caretEl()?.closest('span[style*="font-size"]') || anc.closest('span[style*="font-size"]') || inside)?.style.fontSize || '';
+  const cur = (caretEl()?.closest('span[style*="font-size"]') || anc.closest('span[style*="font-size"]') || inside)?.style.fontSize.replace('rem', 'em') || '';
   const i = Math.max(0, FS_STEPS.indexOf(cur)), next = FS_STEPS[Math.max(0, Math.min(FS_STEPS.length - 1, i + d))];
   document.execCommand('styleWithCSS', false, false); document.execCommand('fontSize', false, '7');
   $$('font[size="7"]', CUR).forEach(f => {
@@ -530,7 +530,7 @@ function fontStep(d) {
     else { const r2 = document.createRange(); r2.selectNodeContents(sp); sel.removeAllRanges(); sel.addRange(r2); }
   });
   $$('span', CUR).forEach(x => { if (x.style.fontSize === 'xxx-large' || x.style.fontSize === '48px') x.style.fontSize = next; });
-  toast(next ? `字級：${{ '0.85rem': '小', '1.2rem': '大', '1.4rem': '更大', '1.7rem': '特大' }[next]}` : '字級：標準');
+  toast(next ? `字級：${{ '0.85em': '小', '1.2em': '大', '1.4em': '更大', '1.7em': '特大' }[next]}` : '字級：標準');
 }
 /* 空的清單項目按 Backspace 或 Delete 直接刪掉那一行 */
 document.addEventListener('keydown', e => {
