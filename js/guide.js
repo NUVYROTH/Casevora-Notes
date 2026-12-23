@@ -34,8 +34,8 @@ const pasteStep = (n, title, where) => gStep(n, title, gC(gR(`${gB('＋ 上傳�
 
 const grpStep = (n, m) => gStep(n, '依年、月、週分組，匯出', gC(gR(`${gIn('不分組 ▾')}${gIn('依月分組 ▾', 1)}${gN(1)}`) + gR(`<b class="gx-s" style="color:var(--ink)">📅 2026 年 12 月（5）</b>`) + gR(`${gB('⬇ 匯出', { hl: 1, n: 2 })}${gB('＋ 新增' + m, { dk: 1 })}`)),
   `<p>展開「篩選與排序」，「分組」選<b>依年、依月或依週</b>${gN(1)}，清單會照日期分成一段一段，每段標題寫幾筆。</p><p>按右上角「⬇ 匯出」${gN(2)}可以選期間、要哪幾種、依年／月／週分類、要不要含內文，下載 <b>Excel</b> 或備份檔。詳細看「統計分析」的說明。</p>`);
-const imgStep = n => gStep(n, '調整筆記裡的圖片', gC(gR(`${gB('小')}${gB('中')}${gB('大', { hl: 1 })}${gB('滿版')}${gB('靠左')}${gB('刪除', { rd: 1 })}${gN(1)}`) + gR(`<span class="gx-ph" style="flex:1;height:46px;position:relative"><span style="position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 0 0 2px var(--gold)"></span></span>${gN(2)}<span class="gx-s">65%</span>`)),
-  `<p>點一下筆記裡的圖片，上面會出現工具列${gN(1)}：小、中、大、滿版、靠左／置中／靠右、上移下移、放大看、替換、刪除。</p><p>想要剛好的大小，<b>按住圖片右下角的圓點${gN(2)}往左右拖</b>，旁邊會顯示目前幾 %，放開就存好（每 5% 一格，最小 10%）。也可以點一下圓點，再按鍵盤的左右鍵調整。</p><p class="muted small">選到圖片時按 Delete 或 Backspace 也能刪除；刪掉後工具列會自動收起。</p>`);
+const imgStep = n => gStep(n, '調整筆記裡的圖片', gC(gR(`${gB('小')}${gB('中')}${gB('大', { hl: 1 })}${gB('滿版')}${gB('✂️ 裁切', { hl: 1, n: 3 })}${gB('刪除', { rd: 1 })}${gN(1)}`) + gR(`<span class="gx-ph" style="flex:1;height:46px;position:relative"><span style="position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 0 0 2px var(--gold)"></span></span>${gN(2)}<span class="gx-s">65%</span>`)),
+  `<p>點一下筆記裡的圖片，上面會出現工具列${gN(1)}：小、中、大、滿版、靠左／置中／靠右、上移下移、放大看、替換、刪除。</p><p>想要剛好的大小，<b>按住圖片右下角的圓點${gN(2)}往左右拖</b>，旁邊會顯示目前幾 %，放開就存好（每 5% 一格，最小 10%）。也可以點一下圓點，再按鍵盤的左右鍵調整。</p><p>圖片太大、只要其中一塊時，按「✂️ 裁切」${gN(3)}，在跳出來的圖上<b>拉一個框框住要的地方</b>（框可以搬、四個角可以拉），按「裁切」就只留框裡的部分。</p><p class="muted small">選到圖片時按 Delete 或 Backspace 也能刪除；刪掉後工具列會自動收起。</p>`);
 
 const GUIDES = {
   home: { t: '首頁使用說明', steps: () => [

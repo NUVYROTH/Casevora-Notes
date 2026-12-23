@@ -142,7 +142,7 @@ function selectFig(f) {
   if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
   f.classList.add('sel');
   const b = document.createElement('div'); b.id = 'figbar'; b.contentEditable = 'false';
-  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
+  b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
   b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
@@ -193,6 +193,7 @@ document.addEventListener('click', async e => {
   if (k === 'up' && f.previousElementSibling) f.previousElementSibling.before(f);
   if (k === 'down' && f.nextElementSibling) f.nextElementSibling.after(f);
   if (k === 'zoom') return zoomIn(f);
+  if (k === 'crop') return cropFig(f);
   if (k === 'swap') { const [x] = await storeFiles((await pickImages(false)).slice(0, 1), true); if (!x) return; f.dataset.fid = x.id; const im = $('img', f); im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f); }
   if (k === 'del') { selectFig(null); f.remove(); toast('已從筆記刪除圖片'); prepFigs(ed); return edChanged(ed); }
   prepFigs(ed); edChanged(ed); selectFig(f);
@@ -241,3 +242,48 @@ document.addEventListener('drop', async e => {
   } else if (fs.length) { const g = e.target.closest?.('.fgroup'); if (g && $('.gadd', g)) addToGroup(g.dataset.group, fs); }
   DRAG = null;
 });
+
+/* 裁切：在圖片上拉一個框，只留框裡的部分（另存成新圖，原圖不改） */
+async function cropFig(f) {
+  const im = $('img', f); if (!im?.src) return toast('圖片還沒載入，等一下再試', 'bad');
+  let B = { x: .1, y: .1, w: .8, h: .8 };
+  const { v } = await dialog({ title: '✂️ 裁切圖片', wide: true, buttons: [['ok', '裁切', 'pri']],
+    body: `<p class="muted small">拖曳框框搬移位置，拉四個角調整大小；也可以在圖片上直接拉一個新的框。</p><div class="crop"><img src="${im.src}" alt="要裁切的圖片" draggable="false"><div class="cropbox">${['nw', 'ne', 'sw', 'se'].map(h => `<i data-h="${h}"></i>`).join('')}</div></div><p class="cropsz muted small"></p>`,
+    onOpen(d) {
+      const wrap = $('.crop', d), box = $('.cropbox', d), pic = $('img', wrap), sz = $('.cropsz', d);
+      const draw = () => { Object.assign(box.style, { left: B.x * 100 + '%', top: B.y * 100 + '%', width: B.w * 100 + '%', height: B.h * 100 + '%' }); sz.textContent = pic.naturalWidth ? `裁切後 ${Math.round(B.w * pic.naturalWidth)} × ${Math.round(B.h * pic.naturalHeight)} 像素` : ''; };
+      pic.complete ? draw() : pic.addEventListener('load', draw); draw();
+      let M = null; const cl = (a, lo, hi) => Math.max(lo, Math.min(hi, a)), MIN = .03;
+      const pt = e => { const r = pic.getBoundingClientRect(); return { x: cl((e.clientX - r.left) / r.width, 0, 1), y: cl((e.clientY - r.top) / r.height, 0, 1) }; };
+      wrap.addEventListener('pointerdown', e => {
+        e.preventDefault(); const p = pt(e), h = e.target.dataset?.h;
+        M = h ? { h, b: { ...B } } : e.target.closest('.cropbox') ? { h: 'move', p, b: { ...B } } : { h: 'new', p };
+        if (M.h === 'new') B = { x: p.x, y: p.y, w: MIN, h: MIN };
+        wrap.setPointerCapture(e.pointerId); draw();
+      });
+      wrap.addEventListener('pointermove', e => {
+        if (!M) return; const p = pt(e), b = M.b;
+        if (M.h === 'move') B = { ...b, x: cl(b.x + p.x - M.p.x, 0, 1 - b.w), y: cl(b.y + p.y - M.p.y, 0, 1 - b.h) };
+        else if (M.h === 'new') B = { x: Math.min(M.p.x, p.x), y: Math.min(M.p.y, p.y), w: Math.max(MIN, Math.abs(p.x - M.p.x)), h: Math.max(MIN, Math.abs(p.y - M.p.y)) };
+        else {
+          let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+          if (M.h.includes('w')) x1 = cl(p.x, 0, x2 - MIN); else x2 = cl(p.x, x1 + MIN, 1);
+          if (M.h.includes('n')) y1 = cl(p.y, 0, y2 - MIN); else y2 = cl(p.y, y1 + MIN, 1);
+          B = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+        }
+        B.w = Math.min(B.w, 1 - B.x); B.h = Math.min(B.h, 1 - B.y); draw();
+      });
+      const up = () => { M = null; }; wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+    } });
+  if (v !== 'ok') return;
+  try {
+    const src = await (await fetch(im.src)).blob(), bmp = await createImageBitmap(src);
+    const sx = Math.round(B.x * bmp.width), sy = Math.round(B.y * bmp.height), w = Math.max(1, Math.round(B.w * bmp.width)), h = Math.max(1, Math.round(B.h * bmp.height));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bmp, sx, sy, w, h, 0, 0, w, h); bmp.close();
+    const type = src.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', blob = await new Promise(r => c.toBlob(r, type, .92));
+    if (!blob) throw new Error('no blob');
+    const [x] = await storeFiles([new File([blob], type === 'image/png' ? '裁切.png' : '裁切.jpg', { type })], true); if (!x) return;
+    f.dataset.fid = x.id; im.removeAttribute('src'); im.dataset.fid = x.id; await hydrate(f);
+    const ed = f.closest('.rich'); if (ed) { prepFigs(ed); edChanged(ed); } selectFig(f); toast('已裁切圖片');
+  } catch (e) { toast('這張圖片沒辦法裁切，請換一張試試', 'bad'); }
+}

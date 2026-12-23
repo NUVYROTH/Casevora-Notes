@@ -286,3 +286,12 @@ figure:not([data-w="100"]){min-width:80px}
 .figgrip:not([data-pct])::after{display:none}
 #figbar.dim{opacity:.25;pointer-events:none}
 html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
+
+/* 裁切視窗 */
+.crop{position:relative;display:inline-block;max-width:100%;overflow:hidden;border-radius:8px;user-select:none;touch-action:none;cursor:crosshair;line-height:0}
+.crop img{display:block;max-width:100%;max-height:62vh;pointer-events:none}
+.cropbox{position:absolute;border:2px solid #fff;outline:1px dashed #333;box-shadow:0 0 0 9999px rgba(20,20,20,.5);cursor:move}
+.cropbox i{position:absolute;width:16px;height:16px;background:#fff;border:2px solid var(--brand);border-radius:4px}
+.cropbox i[data-h=nw]{left:-9px;top:-9px;cursor:nwse-resize}.cropbox i[data-h=se]{right:-9px;bottom:-9px;cursor:nwse-resize}
+.cropbox i[data-h=ne]{right:-9px;top:-9px;cursor:nesw-resize}.cropbox i[data-h=sw]{left:-9px;bottom:-9px;cursor:nesw-resize}
+.dlg .crop+.cropsz{margin-top:8px}
