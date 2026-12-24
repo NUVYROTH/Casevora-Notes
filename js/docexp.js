@@ -82,14 +82,21 @@ async function recBlocks(r) {
   const txt = rs => rs.map(x => x.t).join('').trim();
   const push = (t, el, extra = {}) => { const rs = runs(el, /^h/.test(t)); if (txt(rs)) out.push({ t, runs: rs, rich: !!el.closest?.('.reader'), al: el.style?.textAlign === 'center' ? 'center' : '', ...extra }); };
   const img = (im, w, cap, al) => { if (im && im.naturalWidth) out.push({ t: 'img', im, w: w || 100, cap: (cap || '').trim(), al: al || 'center' }); };
+  /* 並排的圖片（div.figrow）整列一起匯出，跟筆記畫面一樣 */
+  const isRow = el => el.classList?.contains('figrow');
+  const row = el => {
+    const items = [...el.children].map(f => ({ im: $('img', f), w: +f.dataset.w || 45, cap: ($('figcaption', f)?.textContent || '').trim() })).filter(i => i.im && i.im.naturalWidth);
+    if (items.length) out.push({ t: 'row', items });
+  };
   const walk = (el, lvl = 0) => {
     for (const c of el.children) {
       const tg = c.tagName;
-      if (/^H[1-6]$/.test(tg)) push(tg === 'H1' ? 'h1' : tg === 'H2' ? 'h2' : 'h3', c);
+      if (isRow(c)) row(c);
+      else if (/^H[1-6]$/.test(tg)) push(tg === 'H1' ? 'h1' : tg === 'H2' ? 'h2' : 'h3', c);
       else if (tg === 'P' || tg === 'BLOCKQUOTE' || tg === 'PRE') { push('p', c); $$('img', c).forEach(i => img(i)); }
       else if (tg === 'UL' || tg === 'OL') {
         let n = tg === 'OL' ? (c.start || 1) : 0;
-        for (const li of c.children) { if (li.tagName !== 'LI') continue; push('li', li, { lvl, mark: tg === 'OL' ? (n++) + '.' : '•' }); for (const sub of li.children) { if (/^(UL|OL)$/.test(sub.tagName)) walk({ children: [sub] }, lvl + 1); else if (sub.tagName === 'FIGURE') walk({ children: [sub] }, lvl); else if (/^(P|DIV)$/.test(sub.tagName) && sub !== li.firstElementChild) walk(sub, lvl); } }
+        for (const li of c.children) { if (li.tagName !== 'LI') continue; push('li', li, { lvl, mark: tg === 'OL' ? (n++) + '.' : '•' }); for (const sub of li.children) { if (/^(UL|OL)$/.test(sub.tagName)) walk({ children: [sub] }, lvl + 1); else if (sub.tagName === 'FIGURE' || isRow(sub)) walk({ children: [sub] }, lvl); else if (/^(P|DIV)$/.test(sub.tagName) && sub !== li.firstElementChild) walk(sub, lvl); } }
       }
       else if (tg === 'TABLE') {
         for (const tr of $$('tr', c)) { const cells = [...tr.children]; if (c.classList.contains('meta') && cells.length === 2) { const k = cells[0].textContent.trim(), v = cells[1].innerText ?? cells[1].textContent; if (v.trim()) out.push({ t: 'kv', k, v: v.trim() }); } else { const v = cells.map(x => x.textContent.trim()).filter(Boolean).join('　｜　'); if (v) out.push({ t: 'p', runs: [{ t: v, b: cells[0]?.tagName === 'TH' }] }); } }
@@ -119,27 +126,37 @@ async function imgBytes(im) {
 const xmlE = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 async function buildDocx(recs) {
   const FONT = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft JhengHei" w:cs="Calibri"/>';
-  const run = (t, { b, sz = 22, color, u, bg } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
+  const run = (t, { b, sz = 24, color, u, bg } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
   const para = (inner, ppr = '') => `<w:p><w:pPr>${ppr}<w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr>${inner}</w:p>`;
   const media = [], body = [], links = []; let pid = 1; const MAXW = 6100000;
-  const ro = (x, o) => ({ ...o, b: x.b ?? o.b, color: hexOf(x.c) || o.color, bg: hexOf(x.bg), sz: Math.round((o.sz || 22) * (x.z || 1)) });
+  const ro = (x, o) => ({ ...o, b: x.b ?? o.b, color: hexOf(x.c) || o.color, bg: hexOf(x.bg), sz: Math.round((o.sz || 24) * (x.z || 1)) });
   const rr = (rs, o = {}) => rs.map(x => x.h ? `<w:hyperlink r:id="rIdL${links.push(x.h)}" w:history="1">${run(x.t, { ...ro(x, o), color: '0563C1', u: 1 })}</w:hyperlink>` : run(x.t, ro(x, o))).join('');
   const jc = k => k.al === 'center' ? '<w:jc w:val="center"/>' : '';
   for (const [i, { blocks }] of recs.entries()) {
     if (i) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     for (const k of blocks) {
       if (k.t === 'h1') { body.push(para(k.runs.map(x => run(x.t, { b: true, sz: 36 })).join(''), '<w:keepNext/>')); if (k.sub) body.push(para(run(k.sub, { sz: 20, color: '666666' }))); }
-      else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 30 }), '<w:keepNext/>' + jc(k)));
+      else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 24 }), '<w:keepNext/>' + jc(k)));
       else if (k.t === 'h2') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 28, color: 'B4463C' }), '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="E8B4AE"/></w:pBdr>'));
-      else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 25 }), '<w:keepNext/>' + jc(k)));
+      else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 24 }), '<w:keepNext/>' + jc(k)));
       else if (k.t === 'p') body.push(para(rr(k.runs), jc(k)));
       else if (k.t === 'li') body.push(para(run(k.mark + ' ', {}) + rr(k.runs), `<w:ind w:left="${360 + k.lvl * 360}" w:hanging="300"/>`));
       else if (k.t === 'kv') body.push(para(run(k.k + '：', { b: true, color: '555555' }) + rr(linkRuns([{ t: k.v }]))));
+      else if (k.t === 'row') {
+        const total = k.items.reduce((a, i) => a + i.w, 0), fit = Math.min(1, 95 / total); let runs = '';
+        for (const it of k.items) {
+          const m = await imgBytes(it.im), n = media.length + 1; media.push([`word/media/image${n}.${m.ext}`, m.data, m.ext]);
+          const cx = Math.round(MAXW * it.w * fit / 100), cy = Math.round(cx * m.h / m.w), id = pid++;
+          runs += `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
+        }
+        body.push(`<w:p><w:pPr><w:spacing w:after="60"/></w:pPr>${runs}</w:p>`);
+        const caps = k.items.map(i => i.cap).filter(Boolean).join('　｜　'); if (caps) body.push(para(run(caps, { sz: 24, color: '777777' })));
+      }
       else if (k.t === 'img') {
         const m = await imgBytes(k.im), n = media.length + 1; media.push([`word/media/image${n}.${m.ext}`, m.data, m.ext]);
         const cx = Math.round(MAXW * Math.min(100, k.w) / 100), cy = Math.round(cx * m.h / m.w), id = pid++;
         body.push(`<w:p><w:pPr><w:jc w:val="${k.al === 'left' ? 'left' : k.al === 'right' ? 'right' : 'center'}"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
-        if (k.cap) body.push(para(run(k.cap, { sz: 18, color: '777777' }), '<w:jc w:val="center"/>'));
+        if (k.cap) body.push(para(run(k.cap, { sz: 24, color: '777777' }), '<w:jc w:val="center"/>'));
       }
     }
   }
@@ -156,9 +173,18 @@ async function buildDocx(recs) {
 
 /* ---------- PDF：每頁先畫在畫布上，再存成 PDF ---------- */
 async function buildPdf(recs) {
-  const S = 2, PW = 595 * S, PH = 842 * S, MX = 48 * S, MT = 52 * S, MB = 60 * S, CW = PW - MX * 2;
-  const FAM = getComputedStyle(document.body).fontFamily || 'sans-serif', ink = '#1f2a24';
-  const pages = [], plinks = [], pimgs = []; let cv, x, y, title = '', LK = [], IM = [];
+  const S = 3, PW = 595 * S, PH = 842 * S, MX = 48 * S, MT = 62 * S, MB = 58 * S, CW = PW - MX * 2;
+  const FAM = getComputedStyle(document.body).fontFamily || 'sans-serif', T = THEMES[LOOK.theme], ink = T.ink, css = getComputedStyle(document.documentElement);
+  /* 字型先載好，畫布才不會用到備用字型 */
+  const all = recs.flatMap(r => r.blocks.flatMap(k => [k.k || '', k.v || '', k.cap || '', k.sub || '', ...(k.runs || []).map(x => x.t)])).join('') + '（接上頁）｜…•0123456789.';
+  if (document.fonts) await Promise.all([400, 700].map(w => document.fonts.load(`${w} 20px ${FAM}`, all).catch(() => {})));
+  /* 每一頁都是空白的白色 A4，不放底圖和色調 */
+  const base = document.createElement('canvas'); base.width = PW; base.height = PH;
+  { const g = base.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); }
+  /* 只用一張畫布，每頁畫完就轉成圖片，手機匯出很多頁也不會記憶體不夠 */
+  const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; const x = cv.getContext('2d');
+  const jpgs = [], plinks = [], pimgs = []; let y, LK = [], IM = [], open = false;
+  const flush = () => { if (!open) return; jpgs.push(Uint8Array.from(atob(cv.toDataURL('image/jpeg', .93).split(',')[1]), c => c.charCodeAt(0))); plinks.push(LK); pimgs.push(IM); open = false; };
   /* 換頁時在新的一頁最上面寫「接上頁」：目前的段落（例如 BTC ｜ 做多 ｜ 2.天圖…） */
   const C = { h2: '', h3: '', item: '' }; let CUR = null;
   const crumbs = mode => {
@@ -170,10 +196,10 @@ async function buildPdf(recs) {
     return parts.filter(Boolean).join('　｜　');
   };
   const newPage = (mode = 'fresh') => {
-    if (cv) { pages.push(cv); plinks.push(LK); pimgs.push(IM); } LK = []; IM = []; cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'top'; y = MT;
+    flush(); LK = []; IM = []; open = true; x.drawImage(base, 0, 0); x.textBaseline = 'top'; y = MT;
     let h = crumbs(mode); if (!h) return;
     x.font = `700 ${10 * S}px ${FAM}`; while (h.length > 4 && x.measureText(h).width > CW) h = h.slice(0, -2) + '…';
-    x.fillStyle = '#9a6b2f'; x.fillText(h, MX, 22 * S); x.fillStyle = '#ecd9b8'; x.fillRect(MX, 38 * S, CW, 1 * S);
+    x.fillStyle = '#9a6b2f'; x.fillText(h, MX, 34 * S); x.fillStyle = '#ecd9b8'; x.fillRect(MX, 50 * S, CW, 1 * S);
   };
   const short = s => { s = s.replace(/\s+/g, ' ').trim(); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
   const font = (sz, b) => { x.font = `${b ? 700 : 400} ${sz * S}px ${FAM}`; };
@@ -190,7 +216,7 @@ async function buildPdf(recs) {
     }
     if (cur.length) L.push(cur); return L;
   };
-  const text = (rs, { sz = 11, lh = 1.65, indent = 0, color = ink, gap = 6, mark = '', keep = 0, al = '' } = {}) => {
+  const text = (rs, { sz = 12, lh = 1.65, indent = 0, color = ink, gap = 6, mark = '', keep = 0, al = '' } = {}) => {
     const L = lines(rs, sz, CW - indent * S);
     const hOf = line => sz * lh * S * Math.max(1, ...line.map(p => p.z || 1));
     if (keep && L.length && y + hOf(L[0]) + keep > PH - MB) newPage();
@@ -211,36 +237,58 @@ async function buildPdf(recs) {
     }
     y += gap * S;
   };
-  for (const { blocks } of recs) {
-    CUR = null; newPage('none'); title = blocks[0]?.runs?.map(r => r.t).join('') || ''; C.h2 = C.h3 = C.item = '';
+  /* 整行都是黃色螢光＝幣種標題，整行水藍＝小標（複盤、做多…），換頁時的抬頭照這個寫 */
+  const markOf = k => {
+    const rs = (k.runs || []).filter(r => r.t.trim()); if (!rs.length || rs.map(r => r.t).join('').trim().length > 20) return '';
+    const kinds = rs.map(r => { const h = hexOf(r.bg); if (!h) return ''; const [R, G, B] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); return R > 220 && G > 190 && B < 130 ? 'coin' : R < 180 && G > 190 && B > 190 ? 'sub' : ''; });
+    return kinds.every(v => v === kinds[0]) ? kinds[0] : '';
+  };
+  for (const { r: rec, blocks } of recs) {
+    const mc = css.getPropertyValue('--' + rec.type).trim() || '#d9534f';
+    CUR = null; newPage('none'); C.h2 = C.h3 = C.item = '';
     for (const k of blocks) {
       CUR = k; const kt = (k.runs || []).map(r => r.t).join('');
-      if (k.t === 'h1') C.h2 = C.h3 = C.item = '';
+      const mark = markOf(k);
+      if (mark === 'coin') { C.h2 = short(kt); C.h3 = C.item = ''; CUR = { t: 'h2' }; }
+      else if (mark === 'sub') { C.h3 = short(kt); C.item = ''; CUR = { t: 'h3' }; }
+      else if (k.t === 'h1') C.h2 = C.h3 = C.item = '';
       else if (k.t === 'h2') { C.h2 = short(kt); C.h3 = C.item = ''; }
       else if (k.t === 'h3') { C.h3 = short(kt); C.item = ''; }
       else if (k.t === 'li') C.item = short((k.mark === '•' ? '' : k.mark + ' ') + kt);
       else if (k.t === 'p') C.item = short(kt);
-      if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 18, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: '#666', gap: 10 }); }
-      else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { sz: 14, lh: 1.5, gap: 4, al: k.al }); }
-      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 13.5, lh: 1.4, color: '#b4463c', gap: 2 }); x.fillStyle = '#e8b4ae'; x.fillRect(MX, y, CW, 1.2 * S); y += 8 * S; }
-      else if (k.t === 'h3') text(k.runs, { sz: 12, lh: 1.5, gap: 3, keep: 40 * S, al: k.al });
+      if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 18, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: T.muted, gap: 10 }); }
+      else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { gap: 4, al: k.al }); }
+      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 13.5, lh: 1.4, color: mc, gap: 2 }); x.fillStyle = mc; x.fillRect(MX, y, CW, 1.5 * S); y += 8 * S; }
+      else if (k.t === 'h3') text(k.runs, { gap: 3, keep: 40 * S, al: k.al });
       else if (k.t === 'p') text(k.runs, { al: k.al });
       else if (k.t === 'li') text(k.runs, { indent: 18 + k.lvl * 16, mark: k.mark, gap: 3 });
       else if (k.t === 'kv') text([{ t: k.k + '：', b: true }, ...linkRuns([{ t: k.v }])], { gap: 3, color: ink });
+      else if (k.t === 'row') {
+        const gap = CW * .03, total = k.items.reduce((a, i) => a + i.w, 0), fit = Math.min(1, (CW - gap * (k.items.length - 1)) / (CW * total / 100));
+        let boxes = k.items.map(i => { const w = CW * i.w / 100 * fit; return { ...i, w, h: w * i.im.naturalHeight / i.im.naturalWidth }; });
+        const capH = boxes.some(b => b.cap) ? 20 * S : 0, maxH = PH - MT - MB - 20 * S - capH, q = Math.min(1, maxH / Math.max(...boxes.map(b => b.h)));
+        boxes = boxes.map(b => ({ ...b, w: b.w * q, h: b.h * q }));
+        const h = Math.max(...boxes.map(b => b.h));
+        if (y + h + capH > PH - MB) newPage('cont');
+        let cx = MX;
+        for (const b of boxes) {
+          IM.push({ im: b.im, x: cx, y, w: b.w, h: b.h });
+          if (b.cap) { font(12, false); let t = b.cap; while (t.length > 2 && x.measureText(t).width > b.w) t = t.slice(0, -2) + '…'; x.fillStyle = T.muted; x.fillText(t, cx, y + h + 4 * S); }
+          cx += b.w + gap;
+        }
+        y += h + capH + 10 * S;
+      }
       else if (k.t === 'img') {
         const iw = k.im.naturalWidth, ih = k.im.naturalHeight; let w = CW * Math.min(100, k.w) / 100, h = w * ih / iw;
         const maxH = PH - MT - MB - 20 * S; if (h > maxH) { h = maxH; w = h * iw / ih; }
         if (y + h > PH - MB) newPage('cont');
         const ix = k.al === 'left' ? MX : k.al === 'right' ? MX + CW - w : MX + (CW - w) / 2;
         IM.push({ im: k.im, x: ix, y, w, h }); y += h + 4 * S; // 圖片用原圖另外放進 PDF，比較清楚
-        if (k.cap) text([{ t: k.cap }], { sz: 9, color: '#777', gap: 6, al: k.al === 'center' ? 'center' : '' }); else y += 6 * S;
+        if (k.cap) text([{ t: k.cap }], { color: T.muted, gap: 6, al: k.al === 'center' ? 'center' : '' }); else y += 6 * S;
       }
     }
   }
-  if (cv) { pages.push(cv); plinks.push(LK); pimgs.push(IM); }
-  /* 頁尾：頁碼 */
-  pages.forEach((p, i) => { const c = p.getContext('2d'); c.font = `400 ${8.5 * S}px ${FAM}`; c.fillStyle = '#999'; c.textBaseline = 'alphabetic'; const s = `Casevora-Notes　${i + 1} / ${pages.length}`; c.fillText(s, (PW - c.measureText(s).width) / 2, PH - 26 * S); });
-  const jpgs = await Promise.all(pages.map(p => new Promise(ok => p.toBlob(ok, 'image/jpeg', .92)).then(b => b.arrayBuffer()).then(a => new Uint8Array(a))));
+  flush();
   const cache = new Map();
   const ims = [];
   for (const L of pimgs) {
@@ -255,29 +303,37 @@ async function buildPdf(recs) {
     }
     ims.push(row);
   }
-  return pdfFromJpegs(jpgs, PW, PH, plinks.map(L => L.map(a => ({ x: a.x / S, y: 842 - (a.y + a.h) / S, w: a.w / S, h: a.h / S, u: a.u }))), ims);
+  return pdfFromJpegs(jpgs, PW, PH, plinks.map(L => L.map(a => ({ x: a.x / S, y: 842 - (a.y + a.h) / S, w: a.w / S, h: a.h / S, u: a.u }))), ims,
+    /* 把這幾筆的備份資料（含原圖）一起放進 PDF，之後可以從「還原備份」匯回來 */
+    new Uint8Array(await (await buildBackup(recs.map(o => o.r))).arrayBuffer()));
 }
-function pdfFromJpegs(jpgs, w, h, links = [], imgs = []) {
+function pdfFromJpegs(jpgs, w, h, links = [], imgs = [], data = null) {
   const pu = u => u.replace(/[^\x21-\x7e]/g, c => encodeURIComponent(c)).replace(/[()\\]/g, '\\$&');
   const annots = L => L && L.length ? ' /Annots [' + L.map(a => `<< /Type /Annot /Subtype /Link /Rect [${a.x.toFixed(1)} ${a.y.toFixed(1)} ${(a.x + a.w).toFixed(1)} ${(a.y + a.h).toFixed(1)}] /Border [0 0 0] /A << /S /URI /URI (${pu(a.u)}) >> >>`).join(' ') + ']' : '';
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const add = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
   const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
   const image = (n, data, iw, ih) => obj(n, () => { add(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`); add(data); add('\nendstream'); });
-  let next = 3; const plan = jpgs.map((_, i) => ({ page: next++, cont: next++, bg: next++, ex: (imgs[i] || []).map(() => next++) }));
-  const total = next, N = jpgs.length;
+  let next = 4; const plan = jpgs.map((_, i) => ({ page: next++, cont: next++, bg: next++, ex: (imgs[i] || []).map(() => next++) }));
+  const dataObj = data ? next++ : 0, specObj = data ? next++ : 0, total = next, N = jpgs.length;
   add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
-  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(1, () => add(`<< /Type /Catalog /Pages 2 0 R${data ? ` /Names << /EmbeddedFiles << /Names [(casevora-backup.json) ${specObj} 0 R] >> >>` : ''} >>`));
   obj(2, () => add(`<< /Type /Pages /Kids [${plan.map(P => `${P.page} 0 R`).join(' ')}] /Count ${N} >>`));
   plan.forEach((P, i) => {
     const ex = imgs[i] || [];
-    const cs = 'q 595 0 0 842 0 0 cm /Im0 Do Q' + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
+    const foot = `Casevora-Notes  ${i + 1} / ${N}`;
+    const cs = `q 595 0 0 842 0 0 cm /Im0 Do Q BT /F1 8.5 Tf 0.55 g ${(297.5 - foot.length * 2.2).toFixed(1)} 30 Td (${foot}) Tj ET` + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
     const xo = `/Im0 ${P.bg} 0 R` + P.ex.map((n, k) => ` /Im${k + 1} ${n} 0 R`).join('');
-    obj(P.page, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << ${xo} >> >> /Contents ${P.cont} 0 R${annots(links[i])} >>`));
+    obj(P.page, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << ${xo} >> >> /Contents ${P.cont} 0 R${annots(links[i])} >>`));
     obj(P.cont, () => add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     image(P.bg, jpgs[i], w, h);
     ex.forEach((e, k) => image(P.ex[k], e.data, e.pw, e.ph));
   });
+  if (data) {
+    obj(dataObj, () => { add(`<< /Type /EmbeddedFile /CasevoraBackup true /Length ${data.length} >>\nstream\n`); add(data); add('\nendstream'); });
+    obj(specObj, () => add(`<< /Type /Filespec /F (casevora-backup.json) /EF << /F ${dataObj} 0 R >> >>`));
+  }
+  obj(3, () => add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'));
   const xref = len;
   add(`xref\n0 ${total}\n0000000000 65535 f \n` + Array.from({ length: total - 1 }, (_, i) => String(offs[i + 1]).padStart(10, '0') + ' 00000 n \n').join(''));
   add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);

@@ -11,7 +11,7 @@ function docHTML(r) {
       if (f.type === 'rich') { if (!isBlankHTML(v)) body.push((s.fields.length > 1 ? `<h3>${esc(f.label)}</h3>` : '') + `<div class="reader">${sanitize(v)}</div>`); }
       else if (f.type === 'files') { const h = files(f.k); if (h) body.push((s.fields.length > 1 ? `<h3>${esc(f.label)}</h3>` : '') + h); }
       else if (f.type === 'todos') { if (r.todos.length) body.push(`<ul class="todo-r">${r.todos.map(t => `<li>${t.done ? '☑' : '☐'} ${esc(t.t)}</li>`).join('')}</ul>`); }
-      else if (f.type === 'trades') (r.trades || []).forEach((t, i) => body.push(tradeRead(t, i, r.cols[t.id])));
+      else if (f.type === 'trades') (r.trades || []).forEach((t, i) => { const h = tradeRead(t, i, r.cols[t.id]); if (h) body.push(h); });
       else if (f.type === 'chapters') r.chapters.forEach((c, i) => { const p = CH_FIELDS.filter(x => !isBlankHTML(c.f[x.k])); if (c.title || p.length) body.push(`<h3>第 ${i + 1} 章　${esc(c.title)}</h3>` + p.map(x => `<h4>${esc(x.label)}</h4><div class="reader">${sanitize(c.f[x.k])}</div>`).join('')); });
       else if (f.type === 'tracks') { if (r.tracks.length) body.push(`<ol class="timeline">${sortTracks(r).reverse().map(t => trackItem(t, false)).join('')}</ol>`); }
       else if (f.type === 'transcript') { if (v) body.push(`<div class="script">${nl2br(v)}</div>`); }

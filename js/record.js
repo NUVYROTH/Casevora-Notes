@@ -18,7 +18,7 @@ function richHTML(path, f, val) {
 }
 const suggestions = (m, k) => [...new Set(live(m).map(r => r.f[k]).filter(Boolean))].slice(0, 60);
 function fieldHTML(f) {
-  const r = V.rec, m = r.type, v = r.f[f.k] || '', nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
+  const r = V.rec, m = r.type, v = r.f[f.k] || (f.k === 'exitDate' ? ymd() : ''), nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
     case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" class="chipval" aria-label="${esc(f.label)}" tabindex="-1">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
@@ -181,11 +181,14 @@ function setStatus(to) {
   redraw('tracks', tracksHTML());
 }
 
+/* 出場日期沒填時畫面先顯示今天；真的填了出場價或結果才存進去 */
+function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = i.value; }
+
 /* ---- 輸入事件 ---- */
 document.addEventListener('input', e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
-  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); drawCalc(); return dirty(); }
+  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.exit' && t.value.trim()) keepExitDate(); if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); drawCalc(); return dirty(); }
   if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
   if (d.chtitle) { V.rec.chapters.find(c => c.id === d.chtitle).title = t.value; return dirty(); }
   if (d.draft) { V.rec.draft[d.draft] = t.value; return dirty(); }
@@ -200,7 +203,7 @@ document.addEventListener('change', async e => {
   }
   if (d.path === 'f.status') { setStatus(t.value); return dirty(); }
   if (d.path === 'f.no') { const same = live('ticket').find(x => x.id !== V.rec.id && x.f.no === t.value.trim()); if (same) toast(`編號 ${t.value} 已經用在「${titleOf(same)}」`, 'bad'); }
-  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
+  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; if (d.path === 'f.result') keepExitDate(); redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
   if (d.cols) { V.rec.cols[d.cols.split('.')[1]] = +t.value; drawGroup(d.cols); return dirty(); }
   if (d.todo === 'done') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).done = t.checked; redraw('todos', todosHTML()); return dirty(); }
 });

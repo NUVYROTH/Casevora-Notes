@@ -41,7 +41,7 @@ async function quickTicket() {
   const D = res.data, item = (D.other || '').trim() || chosen;
   const setups = $$('[data-q="setup"].on', res.el).map(b => b.dataset.val);
   const r = newRecord('ticket');
-  Object.assign(r.f, { item, side: D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), setup: setups.join('、') });
+  Object.assign(r.f, { item, side: D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), setup: setups.join('、'), status: STATUS[1] });
   if ((D.note || '').trim()) r.f.plan = `<p>${esc(D.note.trim())}</p>`;
   if (shots.length) { const got = await storeFiles(shots, true); if (got.length) r.files.files = got; }
   await saveRecord(r); toast(`已存好 ${r.f.no}${item ? ' ' + item : ''}`);

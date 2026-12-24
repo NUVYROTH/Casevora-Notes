@@ -7,7 +7,8 @@ const toolbarHTML = () => `<div id="tools" role="toolbar" aria-label="文字格�
   <button data-ed="block" data-v="h2">標題</button><button data-ed="block" data-v="h3">副標題</button><button data-ed="block" data-v="p">內文</button><i></i>
   <button data-ed="bold" aria-label="粗體"><b>粗</b></button><button data-ed="fs" data-v="1" aria-label="字放大" title="選取的字放大">A＋</button><button data-ed="fs" data-v="-1" aria-label="字縮小" title="選取的字縮小">A－</button>
   ${INK.map(c => `<button data-ed="color" data-v="${c[0]}" aria-label="${c[1]}色文字" title="${c[1]}色文字"><span style="color:${c[0]}">A</span></button>`).join('')}
-  ${MARK.map(c => `<button data-ed="mark" data-v="${c[0]}" aria-label="${c[1]}色標記" title="${c[1]}色標記"><span class="mk" style="background:${c[0]}">A</span></button>`).join('')}
+  ${MARK.map(c => `<button data-ed="mark" data-v="${c[0]}" aria-label="${c[1]}色標記" title="${c[1]}色標記${{ '黃': '（整行＝幣種標題）', '水藍': '（整行＝小標）' }[c[1]] || ''}"><span class="mk" style="background:${c[0]}">A</span></button>`).join('')}
+  ${V?.rec.type === 'live' ? '<span class="muted" style="font-size:.82rem;white-space:nowrap;align-self:center">整行標記：黃＝幣種標題、水藍＝小標</span>' : ''}
   <button data-ed="clear">清除格式</button><i></i>
   <button data-ed="ul">• 清單</button><button data-ed="ol">1. 編號</button><i></i>
   <button data-ed="image">🖼️ 圖片</button><button data-ed="link">🔗 連結</button><button data-ed="table">▦ 表格</button><button data-ed="note">💬 補充說明</button><i></i>

@@ -1,6 +1,15 @@
 /* 首頁、清單、搜尋、備份、回收桶、設定、使用說明 */
 'use strict';
 const FLT = {};
+/* 開單勝率：本月、本季、今年。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
+function winPanel() {
+  const t = ymd(), y = t.slice(0, 4), m = +t.slice(5, 7), q = Math.ceil(m / 3), T = live('ticket');
+  const card = (name, inPeriod) => {
+    const L = T.filter(r => { const d = r.f.exitDate || r.f.date || ''; return d.slice(0, 4) === y && inPeriod(+d.slice(5, 7)); }), win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
+    return `<div><span>${name}</span><strong>${win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—'}</strong><small>${win} 勝 ${lose} 敗</small></div>`;
+  };
+  return `<section class="winrate" aria-label="開單勝率"><h2>🏆 我的勝率</h2><div>${card(`本月（${m} 月）`, x => x === m)}${card(`本季（Q${q}）`, x => Math.ceil(x / 3) === q)}${card(`今年（${y}）`, () => true)}</div><p class="muted">只算結果選「止盈」或「止損」的單</p></section>`;
+}
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
 const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
@@ -27,7 +36,7 @@ const PAGES = {
     if (qs.has('st')) { Object.assign(f, { q: '', cat: '', tag: '', y: '', mo: '', d: '', unit: '', owner: '', st: qs.get('st') }); }
     const all = live(m), opt = (vals, cur, any) => `<option value="">${any}</option>` + [...new Set([...vals, ...(cur ? [cur] : [])].filter(Boolean))].map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const uniq = k => all.map(r => r.f[k]), n = s => s === '逾期' ? all.filter(isOverdue).length : s === '未結案' ? all.filter(r => r.f.status !== '已結案').length : all.filter(r => r.f.status === s).length;
-    return head(M.icon, M.name, (m === 'ticket' ? '<button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>' : '') + newBtn(m)) + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
+    return head(M.icon, M.name, (m === 'ticket' ? '<button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>' : '') + newBtn(m)) + (m === 'ticket' ? winPanel() : '') + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div>` : ''}
     <details class="filters" ${innerWidth > 900 || f.cat || f.tag || f.y || f.mo || f.d || f.unit || f.owner ? 'open' : ''}><summary>篩選與排序</summary><div class="fbar"><input data-f="q" type="search" value="${esc(f.q)}" placeholder="${m === 'ticket' ? '交易編號、商品或關鍵字' : '關鍵字'}" aria-label="關鍵字"><select data-f="cat" aria-label="分類">${opt([...CFG.cats[m], ...uniq('cat')], f.cat, m === 'ticket' ? '所有類別' : '所有分類')}</select>
     ${m === 'ticket' ? `<select data-f="unit" aria-label="商品">${opt(uniq('item'), f.unit, '所有商品')}</select><select data-f="owner" aria-label="結果">${opt([...RESULTS, ...uniq('result')], f.owner, '所有結果')}</select>` : ''}<select data-f="tag" aria-label="標籤">${opt(all.flatMap(r => r.tags), f.tag, '所有標籤')}</select>
     ${ymdSelects(f, 'f', M.dateLabel, yearList(all))}
@@ -43,7 +52,7 @@ const PAGES = {
     return head('🗂️', '資料與備份') + `<section class="panel"><h2>資料存在哪裡</h2><p>筆記、圖片和附件都存在<b>這台裝置的這個瀏覽器</b>裡（IndexedDB），不會上傳。GitHub Pages 只負責提供網頁，沒有雲端資料庫，所以換手機、換電腦或換瀏覽器，都看不到這裡的資料。</p>
     <p>目前共 ${REC.size} 筆紀錄${est ? `，這個網域約使用 ${showSize(est.usage || 0)}` : ''}。${kept ? '瀏覽器已答應長期保留資料。' : ''}</p>${kept || !navigator.storage?.persist ? '' : '<button class="btn" data-act="persist">請瀏覽器長期保留資料</button>'}</section>
     <section class="panel"><h2>完整備份</h2><p>把所有文字、圖片、附件和設定存成一個 JSON 檔。${CFG.lastBackup ? `上次備份：${showDT(CFG.lastBackup)}。` : '還沒有備份過。'}</p><button class="btn pri" data-act="backup">下載備份</button></section>
-    <section class="panel"><h2>還原備份</h2><p>選擇備份檔後，可以先看內容，再決定合併或完全取代。單筆匯出的 JSON 也從這裡匯入。</p><button class="btn" data-act="restore">選擇備份檔</button></section>
+    <section class="panel"><h2>還原備份</h2><p>選擇備份檔後，可以先看內容，再決定合併或完全取代。單筆匯出的 JSON、本網站匯出的 PDF 也可以從這裡匯入。</p><button class="btn" data-act="restore">選擇備份檔</button></section>
     <section class="panel"><h2>跨裝置同步</h2><p>尚未啟用。要在另一台裝置使用，請先下載備份，再到那台裝置還原。</p></section>`;
   },
   trash() {

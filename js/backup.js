@@ -55,6 +55,14 @@ function parseBackup(text) {
   const have = new Set(files.map(f => f.id)), missing = [...fidsIn(records)].filter(i => !have.has(i)).length;
   return { records, files, settings: o.settings, exportedAt: o.exportedAt, missing };
 }
+/* 從本網站匯出的 PDF 裡取出備份資料 */
+async function pdfBackupText(f) {
+  const u = new Uint8Array(await f.arrayBuffer()), dec = new TextDecoder('latin1');
+  let s = ''; for (let i = 0; i < u.length; i += 1 << 20) s += dec.decode(u.subarray(i, i + (1 << 20)));
+  const all = [...s.matchAll(/\/CasevoraBackup true \/Length (\d+) >>\nstream\n/g)], m = all[all.length - 1];
+  if (!m) throw new Error('這個 PDF 裡沒有備份資料。可能是舊版匯出的 PDF，或被其他程式重新存檔、列印過。');
+  const at = m.index + m[0].length; return new TextDecoder().decode(u.subarray(at, at + +m[1]));
+}
 /* mode：merge＝合併（同一筆保留較新的）；replace＝整個換成備份內容 */
 async function applyBackup(b, mode) {
   const files = b.files.map(({ data, ...m }) => { const blob = fromB64(data, m.type); return { ...m, size: blob.size, blob }; });
@@ -74,8 +82,8 @@ async function applyBackup(b, mode) {
   return recs.length;
 }
 async function restoreFlow() {
-  const [f] = await pickFiles({ accept: '.json,application/json', multiple: false }); if (!f) return;
-  let b; try { b = parseBackup(await f.text()); } catch (e) { return void await dialog({ title: '無法還原', body: `<p>${esc(e.message)}</p><p>現有資料沒有變動。</p>`, buttons: [['ok', '知道了', 'pri']] }); }
+  const [f] = await pickFiles({ accept: '.json,.pdf,application/json,application/pdf', multiple: false }); if (!f) return;
+  let b; try { b = parseBackup(/\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? await pdfBackupText(f) : await f.text()); } catch (e) { return void await dialog({ title: '無法還原', body: `<p>${esc(e.message)}</p><p>現有資料沒有變動。</p>`, buttons: [['ok', '知道了', 'pri']] }); }
   const cnt = t => b.records.filter(r => r.type === t && !r.deletedAt).length, mine = REC.size;
   const { v, data } = await dialog({ title: '還原備份', wide: true, body: `<p>${b.exportedAt ? `備份時間：${showDT(Date.parse(b.exportedAt))}<br>` : ''}內容：直播 ${cnt('live')} 筆、上課 ${cnt('class')} 筆、開單 ${cnt('ticket')} 筆、檔案 ${b.files.length} 個${b.missing ? `<br><b class="late">有 ${b.missing} 個檔案在備份時就已經遺失</b>` : ''}</p>
     <label class="opt"><input type="radio" name="m" value="merge" checked><span><b>合併到現有資料</b><br>同一筆紀錄保留修改時間較新的一份。</span></label><label class="opt"><input type="radio" name="m" value="replace"><span><b>完全換成備份內容</b><br>目前這台裝置的 ${mine} 筆資料會被清除。${mine ? '清除前會先自動下載一份現況備份。' : ''}</span></label>`, buttons: [['ok', '開始還原', 'pri']] });

@@ -46,7 +46,13 @@ function tradeCard(t, i) {
   <div class="full"><button type="button" class="btn" data-act="tgAdd">＋ 新增止盈</button></div>${tIn(t, 'fee', '單邊手續費率 %（選填）', '例：0.05')}${tIn(t, 'loss', '這筆最多願意賠多少（選填）', '用計價幣別，例：50')}</div><div class="tr-out" role="status">${tradeResult(t)}</div></section>`;
 }
 const tradesHTML = () => `${V.rec.trades.map(tradeCard).join('')}<button type="button" class="btn" data-act="tpAdd">＋ 新增盈虧比計算</button> <button type="button" class="btn" data-act="levels">🎯 從筆記帶入價位</button>${V.rec.trades.length ? '<p class="muted">計算結果只供記錄與比較，不是買賣建議。未計入滑價與資金費率。</p>' : ''}`;
-const tradeRead = (t, i, cols) => `<h3>第 ${i + 1} 筆　${esc(t.name)}</h3>${t.files.length ? groupHTML(t.files, { key: 'tp.' + t.id, cols: cols || 3, edit: false }) : ''}<p>${t.side === 'short' ? '做空' : '做多'}　進場 ${esc(t.entry) || '未填'}　停損 ${esc(t.stop) || '未填'}</p><div class="tr-out">${tradeResult(t)}</div>`;
+/* 閱讀與匯出：沒填的欄位不顯示；整筆都沒填、也沒有圖片就回傳空字串 */
+const tradeRead = (t, i, cols) => {
+  const has = v => String(v ?? '').trim();
+  const px = [has(t.entry) && `進場 ${esc(t.entry)}`, has(t.stop) && `停損 ${esc(t.stop)}`, ...t.targets.map((x, j) => !(has(t.entry) && has(t.stop)) && has(x) && `止盈 ${j + 1} ${esc(x)}`)].filter(Boolean);
+  if (!px.length && !t.targets.some(has) && !t.files.length) return '';
+  return `<h3>第 ${i + 1} 筆　${esc(t.name)}</h3>${t.files.length ? groupHTML(t.files, { key: 'tp.' + t.id, cols: cols || 3, edit: false }) : ''}${px.length ? `<p>${t.side === 'short' ? '做空' : '做多'}　${px.join('　')}</p>` : ''}${calcTrade(t).msg ? '' : `<div class="tr-out">${tradeResult(t)}</div>`}`;
+};
 const tradeOf = el => V.rec.trades.find(t => t.id === el.closest('[data-trade]').dataset.trade);
 const reTrades = () => { redraw('trades', tradesHTML()); dirty(); };
 document.addEventListener('input', e => {

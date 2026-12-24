@@ -140,5 +140,3 @@ download = async (blob, name) => {
   const d = await useCap('downloads'); if (!d) return toast('這裡不能下載檔案，請用 claude.ai 網頁開啟', 'bad');
   try { await d.save({ filename: name, data: blob }); } catch (e) { if (e?.code !== 'declined') toast('檔案沒有下載：' + (e?.message || e?.code || e), 'bad'); }
 };
-/* claude.ai 裡不能叫出列印視窗 */
-exportPDF = async () => toast('claude.ai 版本不能列印成 PDF。要列印請用 GitHub 網址的版本，或匯出成 Word。', 'bad');
