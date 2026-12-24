@@ -20,6 +20,7 @@ const suggestions = (m, k) => [...new Set(live(m).map(r => r.f[k]).filter(Boolea
 function fieldHTML(f) {
   const r = V.rec, m = r.type, v = r.f[f.k] || (f.k === 'exitDate' ? ymd() : ''), nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   if (f.lev) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${levHTML(nm, v)}</div>`;
+  if (f.feePick) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${feeHTML(`name="p_fee" ${nm}`, v)}</div>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
     case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" class="chipval" aria-label="${esc(f.label)}" tabindex="-1">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
@@ -186,8 +187,19 @@ function setStatus(to) {
 function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = i.value; }
 
 /* 槓桿倍數：左右滑 1～1000 倍（低倍數那段比較細），也可以自己打 */
+const LEV_QUICK = [50, 100, 150, 200, 250, 300, 500, 1000];
 const levPos = v => num(v) >= 1 ? Math.round(Math.log(Math.min(1000, num(v))) / Math.log(1000) * 1000) : 0;
-const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍</span><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"></div>`;
+const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍</span><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"><div class="levq" role="group" aria-label="快速選倍數">${LEV_QUICK.map(n => `<button type="button" data-lev="${n}">${n}</button>`).join('')}</div></div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-lev]'); if (!b) return; const n = b.closest('.levbox').querySelector('.levnum input');
+  n.value = b.dataset.lev; n.dispatchEvent(new Event('input', { bubbles: true }));
+});
+/* 手續費：用選的。市價 0.05%（預設）、限價 0.02%（BingX 合約一般會員） */
+const feeHTML = (attr, v) => {
+  const x = String(v || '').trim() ? num(v) : .05, L = [['0.05', '市價 0.05%'], ['0.02', '限價 0.02%']];
+  if (x !== .05 && x !== .02) L.push([String(v), `自訂 ${v}%`]);
+  return `<div class="seg">${L.map(([k, t]) => `<label><input type="radio" ${attr} value="${esc(k)}" ${num(k) === x ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+};
 document.addEventListener('input', e => {
   const box = e.target.closest?.('.levbox'); if (!box) return; const r = box.querySelector('.levrange'), n = box.querySelector('.levnum input');
   if (e.target === r) { n.value = String(Math.round(1000 ** (r.value / 1000))); n.dispatchEvent(new Event('input', { bubbles: true })); } else r.value = levPos(n.value);

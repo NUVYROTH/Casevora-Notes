@@ -396,3 +396,5 @@ li>.figrow{margin-block:.5em .6em}
 .levbox input.levrange{width:100%;min-height:36px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--brand-d);touch-action:pan-y}
 .qlev{display:grid;gap:4px;font-weight:700;color:var(--soft);align-content:start}
 output.calc,.qpl{white-space:pre-line}
+.levq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.levq button{min-height:40px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700}
