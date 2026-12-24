@@ -425,3 +425,5 @@ main{padding-bottom:110px}
 :is(.rich,.reader) span:is([style*="font-size: 1.2em"],[style*="font-size:1.2em"]){font-size:.857em!important}
 :is(.rich,.reader) span:is([style*="font-size: 1.4em"],[style*="font-size:1.4em"]){font-size:1em!important}
 :is(.rich,.reader) span:is([style*="font-size: 1.7em"],[style*="font-size:1.7em"]){font-size:1.214em!important}
+/* 圖片說明點進去時只顯示淡淡的虛線，看起來不像另一個框 */
+.rich figcaption:focus,.rich figcaption:focus-visible{outline:1px dashed var(--soft);outline-offset:0}

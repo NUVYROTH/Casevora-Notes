@@ -117,6 +117,9 @@ function prepFigs(ed) {
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
+    $$('figcaption', f).slice(1).forEach(x => { if (x.textContent.trim()) c.append(' ', ...x.childNodes); x.remove(); });
+    $$('div,p,br', c).forEach(x => x.nodeName === 'BR' ? x.replaceWith(' ') : x.replaceWith(' ', ...x.childNodes));
+    if (!c.textContent.replace(/\u200b/g, '').trim()) c.innerHTML = '';
     c.contentEditable = 'true'; c.dataset.ph = '圖片說明';
   });
   if (!ed.lastElementChild || ed.lastElementChild.matches('figure,table,aside')) ed.insertAdjacentHTML('beforeend', '<p><br></p>');
@@ -550,6 +553,22 @@ document.addEventListener('keydown', e => {
 });
 
 const isFigN = n => n && (n.nodeName === 'FIGURE' || n.classList?.contains('figrow'));
+/* 圖片說明：按 Enter 跳到圖片下面繼續寫；說明是空的時候，按 Backspace 跳到圖片上面、Delete 跳到下面，不會留下一個空框 */
+function leaveFig(f, ed, back) {
+  const box = f.parentElement?.classList.contains('figrow') ? f.parentElement : f, r = document.createRange(), sel = getSelection();
+  let n = back ? box.previousSibling : box.nextSibling; while (n && n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) n = back ? n.previousSibling : n.nextSibling;
+  if (n && !isFigN(n) && !/^(TABLE|ASIDE|OL|UL)$/.test(n.nodeName)) { if (n.nodeType === 1 && n.nodeName !== 'BR') r.selectNodeContents(n); else back ? r.setStartAfter(n) : r.setStartBefore(n); r.collapse(!back); }
+  else { const p = document.createElement('p'); p.innerHTML = '<br>'; back ? box.before(p) : box.after(p); r.setStart(p, 0); r.collapse(true); }
+  ed.focus({ preventScroll: true }); sel.removeAllRanges(); sel.addRange(r);
+}
+document.addEventListener('keydown', e => {
+  const c = e.target.closest?.('figcaption'); if (!c || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+  const f = c.closest('figure'), ed = f?.closest('.rich'); if (!ed) return;
+  const empty = !c.textContent.replace(/\u200b/g, '').trim();
+  if (e.key !== 'Enter' && !(empty && ['Backspace', 'Delete'].includes(e.key))) return;
+  e.preventDefault(); e.stopPropagation(); if (empty) c.innerHTML = '';
+  leaveFig(f, ed, e.key === 'Backspace'); edChanged(ed);
+}, true);
 const blankN = n => n && ((n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) || n.nodeName === 'BR');
 function nearFig(r, back) { // 游標正旁邊是不是圖片（跳過空白）
   let n = r.startContainer, o = r.startOffset;
