@@ -66,32 +66,33 @@ function rrOf(f, k) {
   return (short ? e - x : x - e) / risk;
 }
 const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; };
-/* 加上槓桿後賺賠本金幾 %、幾 U：價格變動 % × 倍數（沒填倍數當 1 倍），扣掉開倉和平倉手續費（BingX 合約一般會員：市價 0.05%、限價 0.02%，空著用 0.05），最多賠光本金。資金費率會一直變，不算 */
+/* 加上槓桿後賺賠本金幾 %、幾 U：價格變動 % × 倍數（沒填倍數當 1 倍），扣掉開倉和平倉手續費（BingX 合約一般會員：市價 0.05%、限價 0.02%，空著用 0.05），虧損照實算，可能超過本金（全倉會扣到帳戶其他餘額；逐倉會先被強平）。資金費率會一直變，不算 */
 function plOf(f, price) {
   const e = num(f.entry), x = num(price), s = num(f.stop); if (!(e > 0 && x > 0)) return null;
   const short = f.side === '做空' || (f.side !== '做多' && s > e), lev = num(f.lev) > 0 ? num(f.lev) : 1, m = num(f.margin);
   const rate = String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : .05, keep = 1 / (1 + rate * lev / 100); // 開倉手續費從本金扣，剩下的才是保證金（例：5 U、100 倍 → 4.76 U）
   const cost = rate * lev * (1 + x / e) * keep; // 開倉＋平倉手續費占本金 %
-  const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = Math.max(-100, raw);
+  const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = raw;
   return { pct, rate, net: m > 0 ? m * keep : null, u: m > 0 ? m * pct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
 }
 const plNum = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 function plLine(p) {
   if (!p) return '';
   const w = p.pct < 0 ? '虧' : '賺';
-  return (p.u === null ? `${w} ${plNum(p.pct)}%` : `${w} ${plNum(p.u)} U（${plNum(p.pct)}%）`) + (p.wiped ? '，本金賠光、會先被強平' : '');
+  return (p.u === null ? `${w} ${plNum(p.pct)}%` : `${w} ${plNum(p.u)} U（${plNum(p.pct)}%）`) + (p.wiped ? '，超過本金' : '');
 }
 /* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
 const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `已扣手續費 ${L[0].rate}%×2`; const v = [...new Set(L.map(p => plNum(p.fee)))]; return `手續費約 ${v.join('～')} U（已算進去）`; };
+const overNote = f => `全倉：超過的部分扣帳戶其他餘額\n逐倉：最多賠${num(f.margin) > 0 ? ` ${plNum(num(f.margin))} U` : '本金'}，停損前就被強制平倉`;
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
   if (k === 'plannedPL') {
     if (!hasPL(f)) return '';
     const L = [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]); if (!L.length) return '';
     const net = L[0][1].net;
-    return [net ? `實際保證金 ${plNum(net)} U` : '', ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
+    return [net ? `實際保證金 ${plNum(net)} U` : '', ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1])), L.some(x => x[1].wiped) ? overNote(f) : ''].filter(Boolean).join('\n');
   }
-  if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? `${plLine(p)}\n${feeLine([p])}` : ''; }
+  if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? [plLine(p), feeLine([p]), p.wiped ? overNote(f) : ''].filter(Boolean).join('\n') : ''; }
   return rrText(f, k);
 }
 const calcHint = k => k.endsWith('PL') ? '填槓桿或本金，加上價位就會自動算' : '填好價位就會自動算';
