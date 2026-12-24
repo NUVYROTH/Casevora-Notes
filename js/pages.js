@@ -1,21 +1,22 @@
 /* 首頁、清單、搜尋、備份、回收桶、設定、使用說明 */
 'use strict';
 const FLT = {};
-/* 開單勝率：本月、本季、今年，下面可以選年份看以前的。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
+/* 開單勝率與盈虧比：盈虧比用每張單的實際盈虧比（R，虧損是負數），算平均與合計。開單勝率：本月、本季、今年，下面可以選年份看以前的。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
 let WIN_Y = 0, WIN_OPEN = false;
 const winDate = r => r.f.exitDate || r.f.date || '';
 function winOf(y, from = 1, to = 12) {
   const L = live('ticket').filter(r => { const d = winDate(r), m = +d.slice(5, 7); return +d.slice(0, 4) === y && m >= from && m <= to; });
   const win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
-  return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—' };
+  const R = L.map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
+  return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', avg: rTxt(sum / R.length), sum: rTxt(sum) };
 }
 function winPanel() {
   const t = ymd(), now = +t.slice(0, 4), m = +t.slice(5, 7), q = Math.ceil(m / 3), y = WIN_Y || now;
   const years = [...new Set([now, y, ...live('ticket').map(r => +winDate(r).slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
-  const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small></div>`;
-  const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win} 勝 ${w.lose} 敗</td></tr>`;
-  const table = (title, rows) => `<table><caption>${title}</caption><tbody>${rows}</tbody></table>`;
-  return `<section class="winrate" aria-label="開單勝率"><h2>🏆 我的勝率</h2><div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">只算結果選「止盈」或「止損」的單</p>
+  const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small><em>盈虧比 <b>${w.avg}</b></em><small>合計 ${w.sum}</small></div>`;
+  const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win}勝${w.lose}敗</td><td><b>${w.avg}</b></td><td>${w.sum}</td></tr>`;
+  const table = (title, rows) => `<table><caption>${title}</caption><thead><tr><th>期間</th><th>勝率</th><th>勝敗</th><th>盈虧比</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2><div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">勝率只算「止盈」「止損」。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p>
   <details ${WIN_OPEN ? 'open' : ''}><summary>📊 統計分析：看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
   ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details></section>`;
 }
