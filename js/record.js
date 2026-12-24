@@ -199,7 +199,7 @@ document.addEventListener('click', e => {
 const feeHTML = (attr, v) => {
   const x = String(v || '').trim() ? num(v) : .05, L = [['0.05', '市價 0.05%'], ['0.02', '限價 0.02%']];
   if (x !== .05 && x !== .02) L.push([String(v), `自訂 ${v}%`]);
-  return `<div class="seg">${L.map(([k, t]) => `<label><input type="radio" ${attr} value="${esc(k)}" ${num(k) === x ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+  return `<div class="seg feeseg">${L.map(([k, t]) => `<label><input type="radio" ${attr} value="${esc(k)}" ${num(k) === x ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 };
 document.addEventListener('input', e => {
   const box = e.target.closest?.('.levbox'); if (!box) return; const r = box.querySelector('.levrange'), n = box.querySelector('.levnum input');
