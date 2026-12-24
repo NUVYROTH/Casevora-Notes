@@ -75,19 +75,23 @@ function plOf(f, price) {
   const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = Math.max(-100, raw);
   return { pct, rate, net: m > 0 ? m * keep : null, u: m > 0 ? m * pct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
 }
+const plNum = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 function plLine(p) {
   if (!p) return '';
-  const n = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }), w = p.pct < 0 ? '虧' : '賺';
-  return `${w} ${n(p.pct)}%${p.u === null ? `（已扣手續費 ${p.rate}%×2）` : `（${w} ${n(p.u)} U，含手續費 ${n(p.fee)} U）`}${p.wiped ? '，本金賠光，會先被強制平倉' : ''}`;
+  const w = p.pct < 0 ? '虧' : '賺';
+  return (p.u === null ? `${w} ${plNum(p.pct)}%` : `${w} ${plNum(p.u)} U（${plNum(p.pct)}%）`) + (p.wiped ? '，本金賠光、會先被強平' : '');
 }
+/* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
+const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `已扣手續費 ${L[0].rate}%×2`; const v = [...new Set(L.map(p => plNum(p.fee)))]; return `手續費約 ${v.join('～')} U（已算進去）`; };
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
   if (k === 'plannedPL') {
     if (!hasPL(f)) return '';
-    const L = [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]), net = L[0]?.[1].net;
-    return (net ? [`實際保證金 ${net.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U`] : []).concat(L.map(([l, p]) => `${l}：${plLine(p)}`)).join('　／　');
+    const L = [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]); if (!L.length) return '';
+    const net = L[0][1].net;
+    return [net ? `實際保證金 ${plNum(net)} U` : '', ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
   }
-  if (k === 'realPL') return hasPL(f) ? plLine(plOf(f, f.exit)) : '';
+  if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? `${plLine(p)}\n${feeLine([p])}` : ''; }
   return rrText(f, k);
 }
 const calcHint = k => k.endsWith('PL') ? '填槓桿或本金，加上價位就會自動算' : '填好價位就會自動算';

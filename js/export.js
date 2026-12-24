@@ -16,7 +16,7 @@ function docHTML(r) {
       else if (f.type === 'tracks') { if (r.tracks.length) body.push(`<ol class="timeline">${sortTracks(r).reverse().map(t => trackItem(t, false)).join('')}</ol>`); }
       else if (f.type === 'transcript') { if (v) body.push(`<div class="script">${nl2br(v)}</div>`); }
       else if (f.type === 'log') { if (r.log.length) body.push(logHTML(r)); }
-      else if (f.type === 'calc') { const t = calcText(r.f, f.k); if (t) meta.push(`<tr><th>${esc(f.label)}</th><td><b>${t}</b></td></tr>`); }
+      else if (f.type === 'calc') { const t = calcText(r.f, f.k); if (t) meta.push(`<tr><th>${esc(f.label)}</th><td><b>${t.replace(/\n/g, '<br>')}</b></td></tr>`); }
       else if (v) meta.push(`<tr><th>${esc(f.label)}</th><td>${f.type === 'date' ? showDate(v) : f.type === 'url' && webURL(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : nl2br(v)}</td></tr>`);
     }
     if (s.id === 'd' && r.rounds.length) body.push(`<h3>先前各輪改善</h3>` + r.rounds.map(roundHTML).join(''));

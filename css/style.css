@@ -395,3 +395,4 @@ li>.figrow{margin-block:.5em .6em}
 .levbox{display:grid;gap:4px}.levnum{display:flex;align-items:center;gap:8px;font-weight:700}.levnum input{flex:1;min-width:0}
 .levbox input.levrange{width:100%;min-height:36px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--brand-d);touch-action:pan-y}
 .qlev{display:grid;gap:4px;font-weight:700;color:var(--soft);align-content:start}
+output.calc,.qpl{white-space:pre-line}
