@@ -304,7 +304,7 @@ html.resizing,html.resizing *{cursor:nwse-resize!important;user-select:none}
 .qk{display:grid;gap:12px}.qk .lab{font-weight:700;color:var(--ink);min-width:4.5em}
 .qrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.qrow select{width:auto}
 .qother{width:9em!important;min-height:36px!important;padding:4px 10px!important}
-.qprice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.qprice label,.qnote{display:grid;gap:4px;font-weight:700;color:var(--ink)}
+.qprice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.qprice label,.qnote{display:grid;gap:4px;font-weight:700;color:var(--ink);align-content:start}
 .qrr{margin:-4px 0 0;font-weight:700}.qrr.bad{color:#c8372d}
 .qshot{border:2px dashed var(--line);border-radius:14px;padding:12px;cursor:pointer;outline:none}.qshot:focus{border-color:var(--brand);background:var(--tint)}
 .qthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.qthumbs:empty{display:none}.qthumbs img{height:84px;border-radius:8px;border:2px solid var(--line)}
@@ -397,7 +397,7 @@ li>.figrow{margin-block:.5em .6em}
 .qlev{display:grid;gap:4px;font-weight:700;color:var(--soft);align-content:start}
 output.calc,.qpl{white-space:pre-line}
 .levq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.levq button{min-height:40px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700}
+.levq button{min-height:40px;white-space:nowrap;padding:0 2px;font-size:.9em;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700}
 
 /* 快速開單：每一頁右下角都有，顏色要明顯 */
 #qfab{position:fixed;right:18px;bottom:56px;z-index:85;display:flex;gap:6px;align-items:center;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(135deg,#ff8a00,#ff3d6e);color:#fff;font:inherit;font-size:1rem;font-weight:800;letter-spacing:.5px;box-shadow:0 6px 18px rgba(255,61,110,.45);cursor:pointer}
