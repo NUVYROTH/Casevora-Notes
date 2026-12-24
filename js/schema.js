@@ -50,7 +50,7 @@ const MODULES = {
         F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
         F('setup', '進場依據', 'area', { full: 1, chips: 1 }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
       { id: 'price', title: '價位與倉位', fields: [
-        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lev', '槓桿倍數', 'text', { ph: '選填，例：10' }), F('margin', '本金（U）', 'text', { ph: '選填，例：100' }), F('fee', '手續費率 %（單邊）', 'text', { ph: '空著＝0.05（吃單）；掛單填 0.02' }), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc'), F('plannedPL', '停損虧多少、止盈賺多少', 'calc')] },
+        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lev', '槓桿倍數', 'text', { lev: 1 }), F('margin', '本金（U）', 'text', { ph: '選填，例：100' }), F('fee', '手續費率 %（單邊）', 'text', { ph: '空著＝0.05（吃單）；掛單填 0.02' }), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc'), F('plannedPL', '停損虧多少、止盈賺多少', 'calc')] },
       { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
       { id: 'exit', title: '出場結果', fields: [
         F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('realPL', '實際賺賠（本金 %、U）', 'calc'), F('exitPics', '出場截圖', 'files')] },

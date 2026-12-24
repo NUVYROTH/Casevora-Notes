@@ -391,3 +391,7 @@ li>.figrow{margin-block:.5em .6em}
 .winrate th,.winrate td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;font-weight:400}.winrate th{text-align:left}.winrate td b{font-weight:700}
 .winrate em{font-style:normal;font-size:.8rem;margin-top:4px}.winrate em b{display:block;font-size:1.05rem}
 .winrate table{font-size:.82rem}.winrate th,.winrate td{white-space:nowrap;padding:6px 2px}.winrate thead th{color:var(--soft);font-size:.75rem;text-align:right}.winrate thead th:first-child{text-align:left}
+/* 槓桿拉桿 */
+.levbox{display:grid;gap:4px}.levnum{display:flex;align-items:center;gap:8px;font-weight:700}.levnum input{flex:1;min-width:0}
+.levbox input.levrange{width:100%;min-height:36px;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--brand-d);touch-action:pan-y}
+.qlev{display:grid;gap:4px;font-weight:700;color:var(--soft);align-content:start}
