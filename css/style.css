@@ -436,3 +436,6 @@ html.zoomed #side{height:calc(100vh / var(--zm,1));height:calc(100dvh / var(--zm
 html.zoomed #info{max-height:calc(100vh / var(--zm,1) - 255px)}
 html.zoomed .dlg{width:min(460px,calc(100vw / var(--zm,1) - 28px));max-height:calc(100dvh / var(--zm,1) - 28px)}
 html.zoomed .lbx{width:calc(100vw / var(--zm,1));height:calc(100dvh / var(--zm,1))}
+/* 筆記裡的圖片：寬度照比例，但最寬 1000px，瀏覽器縮小（Ctrl －）時圖片才會跟著文字一起變小 */
+figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w:0.2}figure[data-w="25"]{--w:0.25}figure[data-w="30"]{--w:0.3}figure[data-w="35"]{--w:0.35}figure[data-w="40"]{--w:0.4}figure[data-w="45"]{--w:0.45}figure[data-w="50"]{--w:0.5}figure[data-w="55"]{--w:0.55}figure[data-w="60"]{--w:0.6}figure[data-w="65"]{--w:0.65}figure[data-w="70"]{--w:0.7}figure[data-w="75"]{--w:0.75}figure[data-w="80"]{--w:0.8}figure[data-w="85"]{--w:0.85}figure[data-w="90"]{--w:0.9}figure[data-w="95"]{--w:0.95}figure[data-w="100"]{--w:1}
+.rich figure,.reader figure{max-width:calc(var(--w,1) * 1000px)}.rich .figrow,.reader .figrow{max-width:1000px;margin-inline:auto}
