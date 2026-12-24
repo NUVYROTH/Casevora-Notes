@@ -39,6 +39,7 @@ function fieldHTML(f) {
     case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${calcText(r.f, f.k) || `<span class="muted">${calcHint(f.k)}</span>`}</output></div>`;
     default: {
       const dl = f.suggest ? `<datalist id="dl_${f.k}">${[...new Set([...(f.people ? CFG.speakers : []), ...suggestions(m, f.k)])].map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
+      if (f.hosts) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${hostChips(v)}</div><input type="text" ${nm} value="${esc(v)}" class="chipval" aria-label="${esc(f.label)}" tabindex="-1"></div>`;
       if (f.people) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用講者">${speakerChips(v)}</div><input type="text" ${nm} value="${esc(v)}" class="chipval" aria-label="${esc(f.label)}" tabindex="-1"></div>`;
       return wrap(`<input type="${f.type}" ${nm} value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${dl ? `list="dl_${f.k}"` : ''} ${f.type === 'date' ? 'max="9999-12-31"' : ''}>${dl}`) + (f.k === 'url' ? `<div class="full" id="yt">${ytHTML(v)}</div>` : '');
     }
@@ -352,6 +353,19 @@ Object.assign(ACT, {
     const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
     if (!CFG.speakers.includes(t)) { CFG.speakers.push(t); await saveCfg(); }
     inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); box.innerHTML = speakerChips(t);
+  }
+});
+
+/* 頻道或社群：跟講者一樣，常用的點一下就填入 */
+const hostChips = v => [...CFG.hosts, ...(v && !CFG.hosts.includes(v) ? [v] : [])].map(s => `<button type="button" class="chip ${s === v ? 'on' : ''}" data-act="hostChip" data-v="${esc(s)}" aria-pressed="${s === v}">${esc(s)}</button>`).join('') + '<button type="button" class="chip add" data-act="hostNew">＋ 新增常用</button>';
+Object.assign(ACT, {
+  hostChip(b) { const inp = b.closest('.fld').querySelector('input'); inp.value = inp.value === b.dataset.v ? '' : b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); b.closest('.setchips').innerHTML = hostChips(inp.value); },
+  async hostNew(b) {
+    const box = b.closest('.setchips'), inp = box.closest('.fld').querySelector('input'), cur = CFG.hosts.includes(inp.value) ? '' : inp.value;
+    const { v, data } = await dialog({ title: '新增常用頻道或社群', body: `<label>名稱<input name="t" maxlength="30" value="${esc(cur)}" placeholder="例：韭菜方舟" autofocus></label>`, buttons: [['ok', '新增並填入', 'pri']] });
+    const t = (data.t || '').replace(/\n/g, ' ').trim(); if (v !== 'ok' || !t) return;
+    if (!CFG.hosts.includes(t)) { CFG.hosts.push(t); await saveCfg(); }
+    inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); box.innerHTML = hostChips(t);
   }
 });
 

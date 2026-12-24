@@ -6,7 +6,7 @@ const OLD_TERMS = '1m、5m、15m、1H、4H、天圖、月線、FVG 失衡區、O
 const isChatSite = u => { try { return /(^|\.)(chatgpt\.com|openai\.com|claude\.ai|claude\.com|anthropic\.com|gemini\.google\.com|copilot\.microsoft\.com|perplexity\.ai|grok\.com)$/i.test(new URL(u).hostname); } catch (e) { return false; } };
 const DEF_SETUPS = ['CISD', '流動性獵取', '3m 結構改變', '看 4 分位'];
 const DEF_SPEAKERS = [];
-const CFG = { speakers: [...DEF_SPEAKERS], setups: [...DEF_SETUPS], ticketPrefix: '', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'BTC、ETH、黃金', terms: DEF_TERMS, aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
+const CFG = { hosts: [], speakers: [...DEF_SPEAKERS], setups: [...DEF_SETUPS], ticketPrefix: '', userName: '', compress: true, fontSize: 'm', cats: clone(DEFAULT_CATS), assets: 'BTC、ETH、黃金', terms: DEF_TERMS, aiUrl: '', aiToken: '', lastBackup: 0, lastChange: 0 };
 const DEVICE_ONLY = ['aiToken', 'lastBackup', 'lastChange']; // 不寫進備份檔
 let dbp;
 function openDB() {
@@ -63,6 +63,7 @@ async function loadAll() {
   if (['CN', 'TR'].includes(CFG.ticketPrefix)) CFG.ticketPrefix = '';
   if (!Array.isArray(CFG.setups)) CFG.setups = [...DEF_SETUPS];
   if (!Array.isArray(CFG.speakers)) CFG.speakers = [...DEF_SPEAKERS];
+  if (!Array.isArray(CFG.hosts)) CFG.hosts = [];
   for (const k in DEFAULT_CATS) if ([OLD_CATS[k], PREV_CATS[k]].some(o => o && JSON.stringify(CFG.cats?.[k]) === JSON.stringify(o))) CFG.cats[k] = [...DEFAULT_CATS[k]];
   REC.clear(); rs.forEach(r => REC.set(r.id, migrateRec(r)));
 }

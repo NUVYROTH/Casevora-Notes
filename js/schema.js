@@ -33,7 +33,7 @@ const MODULES = {
     sections: [
       { id: 'info', title: '課程資料', fields: [
         F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：20:00' }),
-        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：VooV會議、YouTube 直播' }),
+        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1 }), F('host', '頻道或社群', 'text', { hosts: 1, full: 1 }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：VooV會議、YouTube 直播' }),
         F('intro', '課程簡介', 'area', { full: 1 })] },
       { id: 'content', title: '第一部分：課程內容', fields: [F('chapters', '章節', 'chapters')] },
       { id: 'learn', title: '第二部分：學習重點', fields: [
