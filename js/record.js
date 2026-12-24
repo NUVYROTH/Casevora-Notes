@@ -33,7 +33,7 @@ function fieldHTML(f) {
     case 'chapters': return `<div class="full" id="chapters">${r.chapters.map(chapterHTML).join('')}<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button></div>`;
     case 'tracks': return `<div class="full" id="tracks">${tracksHTML()}</div>`;
     case 'log': return `<div class="full" id="log">${logHTML(r)}</div>`;
-    case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${rrText(r.f, f.k) || '<span class="muted">填好價位就會自動算</span>'}</output></div>`;
+    case 'calc': return `<div class="fld"><span class="lab">${esc(f.label)}</span><output class="calc" data-calc="${f.k}">${calcText(r.f, f.k) || `<span class="muted">${calcHint(f.k)}</span>`}</output></div>`;
     default: {
       const dl = f.suggest ? `<datalist id="dl_${f.k}">${[...new Set([...(f.people ? CFG.speakers : []), ...suggestions(m, f.k)])].map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
       if (f.people) return `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用講者">${speakerChips(v)}</div><input type="text" ${nm} value="${esc(v)}" class="chipval" aria-label="${esc(f.label)}" tabindex="-1"></div>`;
@@ -146,7 +146,7 @@ function drawRecord() {
   <div class="recgrid"><div class="sheet">${ed ? m.sections.map(s => `<section class="sec" id="sec_${s.id}"><h2>${esc(s.title)}</h2>${s.id === 'points' ? '<div class="btns secbtn"><button type="button" class="btn" data-act="market">📈 套用行情範本</button></div>' : ''}<div class="grid">${s.fields.map(fieldHTML).join('')}</div>${s.id === 'd' ? `<div id="rounds">${roundBox(r)}</div>` : ''}</section>`).join('') : docHTML(r)}</div><aside id="info" aria-label="目錄與相關資訊"></aside></div>${guideBox('rec_' + r.type)}</div>`;
   mountRich($('#main')); hydrate($('#main')); drawAside(); window.scrollTo(0, 0);
 }
-const drawCalc = () => $$('[data-calc]').forEach(o => { o.innerHTML = rrText(V.rec.f, o.dataset.calc) || '<span class="muted">填好價位就會自動算</span>'; });
+const drawCalc = () => $$('[data-calc]').forEach(o => { o.innerHTML = calcText(V.rec.f, o.dataset.calc) || `<span class="muted">${calcHint(o.dataset.calc)}</span>`; });
 function redraw(id, html) { const e = $('#' + id); if (e) { e.innerHTML = html; mountRich(e); hydrate(e); } }
 function drawAside() {
   const el = $('#info'); if (!el || !V) return; const r = V.rec;

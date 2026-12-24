@@ -50,10 +50,10 @@ const MODULES = {
         F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
         F('setup', '進場依據', 'area', { full: 1, chips: 1 }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
       { id: 'price', title: '價位與倉位', fields: [
-        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc')] },
+        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lev', '槓桿倍數', 'text', { ph: '選填，例：10' }), F('margin', '本金（U）', 'text', { ph: '選填，例：100' }), F('fee', '手續費率 %（單邊）', 'text', { ph: '空著＝0.05（吃單）；掛單填 0.02' }), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc'), F('plannedPL', '停損虧多少、止盈賺多少', 'calc')] },
       { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
       { id: 'exit', title: '出場結果', fields: [
-        F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('exitPics', '出場截圖', 'files')] },
+        F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('realPL', '實際賺賠（本金 %、U）', 'calc'), F('exitPics', '出場截圖', 'files')] },
       { id: 'review', title: '交易檢討', fields: [F('good', '做對的地方', 'rich', { main: 1 }), F('bad', '做錯的地方', 'rich'), F('lesson', '下次要改進', 'rich')] },
       { id: 'log', title: '修改歷史', fields: [F('log', '修改歷史', 'log')] }]
   }
@@ -66,6 +66,26 @@ function rrOf(f, k) {
   return (short ? e - x : x - e) / risk;
 }
 const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; };
+/* 加上槓桿後賺賠本金幾 %、幾 U：價格變動 % × 倍數（沒填倍數當 1 倍），扣掉開倉和平倉手續費（BingX 合約一般會員：吃單 0.05%、掛單 0.02%，空著用 0.05），最多賠光本金。資金費率會一直變，不算 */
+function plOf(f, price) {
+  const e = num(f.entry), x = num(price), s = num(f.stop); if (!(e > 0 && x > 0)) return null;
+  const short = f.side === '做空' || (f.side !== '做多' && s > e), lev = num(f.lev) > 0 ? num(f.lev) : 1, m = num(f.margin);
+  const rate = String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : .05, cost = rate * lev * (1 + x / e); // 占本金 %
+  const raw = (short ? e - x : x - e) / e * lev * 100 - cost, pct = Math.max(-100, raw);
+  return { pct, rate, u: m > 0 ? m * pct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
+}
+function plLine(p) {
+  if (!p) return '';
+  const n = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }), w = p.pct < 0 ? '虧' : '賺';
+  return `${w} ${n(p.pct)}%${p.u === null ? `（已扣手續費 ${p.rate}%×2）` : `（${w} ${n(p.u)} U，含手續費 ${n(p.fee)} U）`}${p.wiped ? '，本金賠光，會先被強制平倉' : ''}`;
+}
+const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
+function calcText(f, k) {
+  if (k === 'plannedPL') return hasPL(f) ? [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => { const t = plLine(plOf(f, p)); return t && `${l}：${t}`; }).filter(Boolean).join('　／　') : '';
+  if (k === 'realPL') return hasPL(f) ? plLine(plOf(f, f.exit)) : '';
+  return rrText(f, k);
+}
+const calcHint = k => k.endsWith('PL') ? '填槓桿或本金，加上價位就會自動算' : '填好價位就會自動算';
 const fieldsOf = m => MODULES[m].sections.flatMap(s => s.fields);
 const fieldLabel = (m, k) => (fieldsOf(m).find(f => f.k === k) || {}).label || k;
 const isType = t => Object.prototype.hasOwnProperty.call(MODULES, t);

@@ -8,7 +8,7 @@ const lastOfM = (y, m) => ymd(new Date(y, m, 0));
 const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
 const dateOf = r => r.f[MODULES[r.type].dateKey] || '';
 /* 損益金額：取第一個數字，可帶 + − 號和千分位 */
-const pnlOf = r => { const t = String(r.f.pnl || '').normalize('NFKC').replace(/[−–]/g, '-'), m = t.match(/[-+]?\s*\d[\d,]*(\.\d+)?/); return m ? parseFloat(m[0].replace(/[\s,]/g, '')) : null; };
+const pnlOf = r => { const t = String(r.f.pnl || '').normalize('NFKC').replace(/[−–]/g, '-'), m = t.match(/[-+]?\s*\d[\d,]*(\.\d+)?/); if (m) return parseFloat(m[0].replace(/[\s,]/g, '')); const p = plOf(r.f, r.f.exit); return p && p.u !== null ? Math.round(p.u * 100) / 100 : null; }; // 沒填損益金額，就用本金和槓桿算的
 const stN = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: d });
 
 const STV = (() => { const t = ymd(); return { mode: 'm', y: +t.slice(0, 4), m: +t.slice(5, 7), w: monOf(t) }; })();
@@ -199,7 +199,7 @@ async function statExport(_, preType) {
 Object.assign(ACT, { statExport: b => statExport(b, b?.dataset?.m) });
 function expCols(m, txt) {
   return fieldsOf(m).filter(f => !EXP_SKIP.has(f.type) && (txt || f.type !== 'rich'))
-    .map(f => ({ h: f.label, v: r => f.type === 'calc' ? rrOf(r.f, f.k) : f.type === 'rich' ? textOf(r.f[f.k] || '') : f.k === 'pnl' ? (pnlOf(r) ?? r.f.pnl ?? '') : ['entry', 'stop', 'target', 'exit', 'lots'].includes(f.k) && isFinite(num(r.f[f.k])) ? num(r.f[f.k]) : (r.f[f.k] ?? ''), w: f.type === 'rich' || f.type === 'area' ? 40 : f.type === 'url' ? 30 : 14 }));
+    .map(f => ({ h: f.label, v: r => f.type === 'calc' ? (f.k.endsWith('PL') ? calcText(r.f, f.k) : rrOf(r.f, f.k)) : f.type === 'rich' ? textOf(r.f[f.k] || '') : f.k === 'pnl' ? (pnlOf(r) ?? r.f.pnl ?? '') : ['entry', 'stop', 'target', 'exit', 'lots'].includes(f.k) && isFinite(num(r.f[f.k])) ? num(r.f[f.k]) : (r.f[f.k] ?? ''), w: f.type === 'rich' || f.type === 'area' ? 40 : f.type === 'url' ? 30 : 14 }));
 }
 function buildXlsx(L, o, per) {
   const g = GRP[o.grp], sheets = [];
