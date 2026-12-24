@@ -1,15 +1,26 @@
 /* 首頁、清單、搜尋、備份、回收桶、設定、使用說明 */
 'use strict';
 const FLT = {};
-/* 開單勝率：本月、本季、今年。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
-function winPanel() {
-  const t = ymd(), y = t.slice(0, 4), m = +t.slice(5, 7), q = Math.ceil(m / 3), T = live('ticket');
-  const card = (name, inPeriod) => {
-    const L = T.filter(r => { const d = r.f.exitDate || r.f.date || ''; return d.slice(0, 4) === y && inPeriod(+d.slice(5, 7)); }), win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
-    return `<div><span>${name}</span><strong>${win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—'}</strong><small>${win} 勝 ${lose} 敗</small></div>`;
-  };
-  return `<section class="winrate" aria-label="開單勝率"><h2>🏆 我的勝率</h2><div>${card(`本月（${m} 月）`, x => x === m)}${card(`本季（Q${q}）`, x => Math.ceil(x / 3) === q)}${card(`今年（${y}）`, () => true)}</div><p class="muted">只算結果選「止盈」或「止損」的單</p></section>`;
+/* 開單勝率：本月、本季、今年，下面可以選年份看以前的。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
+let WIN_Y = 0, WIN_OPEN = false;
+const winDate = r => r.f.exitDate || r.f.date || '';
+function winOf(y, from = 1, to = 12) {
+  const L = live('ticket').filter(r => { const d = winDate(r), m = +d.slice(5, 7); return +d.slice(0, 4) === y && m >= from && m <= to; });
+  const win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
+  return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—' };
 }
+function winPanel() {
+  const t = ymd(), now = +t.slice(0, 4), m = +t.slice(5, 7), q = Math.ceil(m / 3), y = WIN_Y || now;
+  const years = [...new Set([now, y, ...live('ticket').map(r => +winDate(r).slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+  const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small></div>`;
+  const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win} 勝 ${w.lose} 敗</td></tr>`;
+  const table = (title, rows) => `<table><caption>${title}</caption><tbody>${rows}</tbody></table>`;
+  return `<section class="winrate" aria-label="開單勝率"><h2>🏆 我的勝率</h2><div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">只算結果選「止盈」或「止損」的單</p>
+  <details ${WIN_OPEN ? 'open' : ''}><summary>📊 統計分析：看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
+  ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details></section>`;
+}
+document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
+document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
 const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
