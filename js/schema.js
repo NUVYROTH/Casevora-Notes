@@ -13,6 +13,7 @@ const DEFAULT_CATS = {
 const PREV_CATS = { live: ['行情復盤', '今日規劃', 'SMC 教學', '交易心法', '其他'] };
 const OLD_CATS = { live: ['知識學習', '投資理財', '工作技能', '產業趨勢', '其他'], class: ['實體課程', '線上課程', '教育訓練', '專業研習', '其他'], ticket: ['不具合點指摘', '異常矯正與處理', '客訴案件', '內部稽核缺失', '外部稽核缺失', '現場衛生缺失', '設備異常', '文件修訂', '其他'] };
 const F = (k, label, type = 'text', o = {}) => ({ k, label, type, ...o });
+const PIC_PH = '截圖後點這裡按 Ctrl+V 貼上，或按上方「🖼️ 圖片」；可以在圖下面打字說明。';
 const MODULES = {
   live: {
     name: '直播重點', icon: '📺', unit: '直播筆記', titleKey: 'title', dateKey: 'date', dateLabel: '直播日期', metaKeys: ['speaker'],
@@ -31,15 +32,15 @@ const MODULES = {
     name: '上課重點', icon: '🎓', unit: '上課筆記', titleKey: 'title', dateKey: 'date', dateLabel: '上課日期', metaKeys: ['teacher', 'host'],
     sections: [
       { id: 'info', title: '課程資料', fields: [
-        F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：09:00–12:00' }),
-        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：YouTube 直播、Discord' }),
+        F('title', '課程名稱', 'text', { full: 1, ph: '課程名稱' }), F('date', '上課日期', 'date'), F('time', '課程時間', 'text', { ph: '例：20:00' }),
+        F('teacher', '講師姓名', 'text', { suggest: 1, people: 1, full: 1 }), F('host', '頻道或社群', 'text', { suggest: 1, ph: '例：韭菜方舟' }), F('cat', '課程分類', 'cat'), F('place', '上課方式', 'text', { suggest: 1, ph: '例：VooV會議、YouTube 直播' }),
         F('intro', '課程簡介', 'area', { full: 1 })] },
       { id: 'content', title: '第一部分：課程內容', fields: [F('chapters', '章節', 'chapters')] },
       { id: 'learn', title: '第二部分：學習重點', fields: [
         F('learned', '今日學到什麼', 'rich', { main: 1 }), F('keyIdeas', '重要觀念整理', 'rich'), F('unclear', '自己不懂的地方', 'rich'),
         F('verify', '需要回測或驗證的內容', 'rich'), F('apply', '可以用在交易上的做法', 'rich')] },
       { id: 'files', title: '第三部分：圖表及教材', fields: [
-        F('slides', '課程畫面截圖', 'files'), F('board', '圖表標註截圖', 'files'), F('handout', '講義或教材', 'files'), F('site', '實盤範例截圖', 'files'), F('files', '其他附件', 'files')] },
+        F('slides', '課程畫面截圖', 'rich', { open: 1, ph: PIC_PH }), F('board', '圖表標註截圖', 'rich', { open: 1, ph: PIC_PH }), F('site', '實盤範例截圖', 'rich', { open: 1, ph: PIC_PH }), F('handout', '講義或教材', 'files'), F('files', '其他附件', 'files')] },
       { id: 'script', title: '逐字稿與 AI 整理', fields: [F('transcript', '課堂逐字稿（選填）', 'transcript')] }]
   },
   ticket: {
@@ -58,7 +59,7 @@ const MODULES = {
       { id: 'log', title: '修改歷史', fields: [F('log', '修改歷史', 'log')] }]
   }
 };
-const CH_FIELDS = [F('teach', '老師講解內容', 'rich', { main: 1 }), F('concept', '重要觀念', 'rich'), F('know', '在圖上怎麼辨認', 'rich'), F('law', '進出場與停損規則', 'rich'), F('cases', '圖表範例', 'rich')];
+const CH_FIELDS = [F('teach', '老師講解內容', 'rich', { main: 1, ph: '邊聽邊記。可以貼上截圖（Ctrl+V），打錯按 Ctrl+Z 復原。' }), F('concept', '重要觀念', 'rich'), F('know', '在圖上怎麼辨認', 'rich'), F('law', '進出場與停損規則', 'rich'), F('cases', '圖表範例', 'rich')];
 /* 盈虧比自動計算：計畫用止盈價，實際用出場價 */
 function rrOf(f, k) {
   const e = num(f.entry), s = num(f.stop), x = num(k === 'realRR' ? f.exit : f.target); if (!(e > 0 && s > 0 && x > 0) || e === s) return null;
@@ -99,10 +100,23 @@ const fieldsOf = m => MODULES[m].sections.flatMap(s => s.fields);
 const fieldLabel = (m, k) => (fieldsOf(m).find(f => f.k === k) || {}).label || k;
 const isType = t => Object.prototype.hasOwnProperty.call(MODULES, t);
 
+/* 上課重點的課程畫面、圖表標註、實盤範例截圖改成直接放在筆記內容裡：舊的上傳圖片搬進去，不是圖片的檔案搬到「其他附件」 */
+const CLASS_PICS = ['slides', 'board', 'site'];
+function migrateRec(r) {
+  if (!r || r.type !== 'class' || !r.files) return r;
+  for (const k of CLASS_PICS) {
+    const L = r.files[k]; if (!Array.isArray(L)) continue;
+    const pics = L.filter(isImg), docs = L.filter(x => !isImg(x)); r.f = r.f || {};
+    if (pics.length) r.f[k] = (r.f[k] || '') + pics.map(x => `<figure data-fid="${x.id}" data-w="100" data-align="center"><img data-fid="${x.id}"><figcaption>${esc(x.caption || '')}</figcaption></figure>`).join('');
+    if (docs.length) r.files.files = [...(r.files.files || []), ...docs];
+    delete r.files[k]; if (r.cols) delete r.cols[k];
+  }
+  return r;
+}
 function newRecord(type) {
   const now = Date.now(), r = { id: uid('r'), type, rev: 0, createdAt: now, updatedAt: now, f: { [MODULES[type].dateKey]: ymd() }, tags: [], files: {}, cols: {} };
   if (type === 'live') { r.todos = []; r.trades = []; if (CFG.cats.live.includes(DEFAULT_CATS.live[0])) r.f.cat = DEFAULT_CATS.live[0]; }
-  if (type === 'class') r.chapters = [{ id: uid('c'), title: '', f: {} }];
+  if (type === 'class') { r.chapters = [{ id: uid('c'), title: '', f: {} }]; r.f.time = '20:00'; r.f.place = 'VooV會議'; }
   if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.lev = '500'; r.f.no = nextTicketNo(); if (CFG.cats.ticket.includes('日內')) r.f.cat = '日內'; }
   return r;
 }

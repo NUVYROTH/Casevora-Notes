@@ -64,7 +64,7 @@ async function loadAll() {
   if (!Array.isArray(CFG.setups)) CFG.setups = [...DEF_SETUPS];
   if (!Array.isArray(CFG.speakers)) CFG.speakers = [...DEF_SPEAKERS];
   for (const k in DEFAULT_CATS) if ([OLD_CATS[k], PREV_CATS[k]].some(o => o && JSON.stringify(CFG.cats?.[k]) === JSON.stringify(o))) CFG.cats[k] = [...DEFAULT_CATS[k]];
-  REC.clear(); rs.forEach(r => REC.set(r.id, r));
+  REC.clear(); rs.forEach(r => REC.set(r.id, migrateRec(r)));
 }
 const live = (type) => [...REC.values()].filter(r => !r.deletedAt && (!type || r.type === type));
 const fidsIn = o => new Set(JSON.stringify(o).match(/f_[a-z0-9]{6,40}/g) || []);

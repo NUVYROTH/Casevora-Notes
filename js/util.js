@@ -6,6 +6,20 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const p2 = n => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+/* 自己打日期：2026/12/24、2026-12-24、2026.12.24、20261224、12/24（今年）都可以；看不懂回傳 null */
+function parseYmd(s) {
+  const t = String(s || '').normalize('NFKC').trim(); if (!t) return '';
+  const p = t.split(/\D+/).filter(Boolean), Y = ymd().slice(0, 4); let y, m, d;
+  if (p.length === 1 && /^\d{8}$/.test(p[0])) [y, m, d] = [p[0].slice(0, 4), p[0].slice(4, 6), p[0].slice(6)];
+  else if (p.length === 1 && /^\d{4}$/.test(p[0])) [y, m, d] = [Y, p[0].slice(0, 2), p[0].slice(2)];
+  else if (p.length === 2) [y, m, d] = [Y, p[0], p[1]];
+  else if (p.length === 3) [y, m, d] = p; else return null;
+  y = +(String(y).length === 2 ? '20' + y : y); m = +m; d = +d; const dt = new Date(y, m - 1, d);
+  if (!(y >= 1900 && y <= 9999) || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return `${y}-${p2(m)}-${p2(d)}`;
+}
+const slashYmd = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v.replace(/-/g, '/') : (v || '');
+const dateBox = (attr, v) => `<span class="datebox"><input type="text" ${attr} data-date value="${esc(slashYmd(v))}" placeholder="例：2026/12/24" autocomplete="off"><span class="datepick" title="從月曆選">📅<input type="date" tabindex="-1" aria-label="從月曆選日期" value="${esc(v)}" max="9999-12-31"></span></span>`;
 const showDate = s => s ? String(s).replace(/-/g, '/') : '';
 const showDT = t => { if (!t) return ''; const d = new Date(t); return `${showDate(ymd(d))} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const showSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';

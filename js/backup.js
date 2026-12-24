@@ -40,6 +40,7 @@ function parseBackup(text) {
       n.todos = A(r.todos).map(t => ({ id: ID(t.id), t: S(t.t), done: !!t.done }));
       n.trades = A(r.trades).map(t => { if ([1, 2, 3, 4].includes(r.cols?.[t.id])) n.cols[t.id] = r.cols[t.id]; return { id: ID(t.id), asset: S(t.asset), name: S(t.name), side: t.side === 'short' ? 'short' : 'long', entry: S(t.entry), stop: S(t.stop), targets: A(t.targets).map(S), fee: S(t.fee), loss: S(t.loss), files: A(t.files).map(file) }; });
     }
+    if (r.type === 'class') { for (const k of CLASS_PICS) if (Array.isArray(r.files?.[k])) n.files[k] = A(r.files[k]).map(file); migrateRec(n); }
     if (r.type === 'class') n.chapters = A(r.chapters).map(c => { const f = strs(c.f); for (const k in f) f[k] = sanitize(f[k]); return { id: ID(c.id), title: S(c.title), f }; });
     if (r.type === 'ticket') {
       if (!STATUS.includes(n.f.status)) n.f.status = STATUS[0];

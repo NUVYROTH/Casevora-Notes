@@ -12,7 +12,7 @@ const groupItems = key => { const [o, k] = groupRef(key); return o[k] || (o[k] =
 
 /* ---- 欄位畫面 ---- */
 function richHTML(path, f, val) {
-  const open = f.main || !isBlankHTML(val);
+  const open = f.main || f.open || !isBlankHTML(val);
   const box = `<div class="richwrap"><div class="rich ${f.main ? 'main' : ''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(f.label)}" data-path="${path}" data-ph="${esc(f.ph || '')}">${sanitize(val)}</div></div>`;
   return open ? `<div class="fld full">${MODULES[V.rec.type].sections.some(s => s.title === f.label) ? '' : `<span class="lab">${esc(f.label)}</span>`}${box}</div>` : `<div class="fld full"><button type="button" class="opener" data-act="openRich" data-path="${path}" data-label="${esc(f.label)}">＋ ${esc(f.label)}</button></div>`;
 }
@@ -20,6 +20,7 @@ const suggestions = (m, k) => [...new Set(live(m).map(r => r.f[k]).filter(Boolea
 function fieldHTML(f) {
   const r = V.rec, m = r.type, v = r.f[f.k] || (f.k === 'exitDate' ? ymd() : ''), nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   if (f.lev) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${levHTML(nm, v)}</div>`;
+  if (f.type === 'date') return wrap(dateBox(nm, v));
   if (f.feePick) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${feeHTML(`name="p_fee" ${nm}`, v)}</div>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
@@ -176,7 +177,7 @@ function setStatus(to) {
   const r = V.rec, from = r.f.status; if (from === to) return;
   r.f.status = to; r.tracks.push({ id: uid('t'), kind: 'status', from, to, createdAt: Date.now() });
   if (to === ST_DONE) {
-    if (!r.f.exitDate) { r.f.exitDate = ymd(); const i = $('[data-path="f.exitDate"]'); if (i) i.value = r.f.exitDate; }
+    if (!r.f.exitDate) { r.f.exitDate = ymd(); const i = $('[data-path="f.exitDate"]'); if (i) { i.value = slashYmd(r.f.exitDate); const pk = i.parentElement.querySelector('.datepick input'); if (pk) pk.value = r.f.exitDate; } }
     if (!r.f.result) toast('已改為出場。提醒：出場結果還沒有填。');
   }
   const s = $('[data-path="f.status"]'); if (s) { s.value = to; s.className = STATUS_CLS[to]; }
@@ -184,7 +185,7 @@ function setStatus(to) {
 }
 
 /* 出場日期沒填時畫面先顯示今天；真的填了出場價或結果才存進去 */
-function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = i.value; }
+function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = parseYmd(i.value) || ymd(); }
 
 /* 槓桿倍數：左右滑 1～1000 倍（低倍數那段比較細），也可以自己打 */
 const LEV_QUICK = [50, 100, 150, 200, 250, 300, 500, 1000];
@@ -209,6 +210,8 @@ document.addEventListener('input', e => {
 document.addEventListener('input', e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
+  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value); if (iso === null) return; const [o, k] = slot(d.path); o[k] = iso; const pk = t.parentElement.querySelector('.datepick input'); if (pk) pk.value = iso; if (d.path === 'f.exitDate') keepExitDate(); return dirty(); }
+  if (t.closest('.datepick')) { const box = t.closest('.datebox').querySelector('[data-date]'); if (t.value && box) { box.value = slashYmd(t.value); box.dispatchEvent(new Event('input', { bubbles: true })); } return; }
   if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.exit' && t.value.trim()) keepExitDate(); if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); drawCalc(); return dirty(); }
   if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
   if (d.chtitle) { V.rec.chapters.find(c => c.id === d.chtitle).title = t.value; return dirty(); }
@@ -218,6 +221,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   if (d.mode) { await flush(); if (V.conflict) return; V.mode = d.mode; return drawRecord(); }
+  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value), [o, k] = slot(d.path); if (iso === null) { toast('日期看不懂，請打像 2026/12/24 這樣', 'bad'); t.value = slashYmd(o[k]); } else t.value = slashYmd(iso); return; }
   if (d.cat !== undefined) {
     if (t.value === '__new') { const c = await newCategory(V.rec.type); if (c) V.rec.f.cat = c; const n = document.createElement('div'); n.innerHTML = fieldHTML(fieldsOf(V.rec.type).find(f => f.type === 'cat')); t.closest('.fld').replaceWith(n.firstElementChild); if (c) dirty(); return; }
     V.rec.f.cat = t.value; return dirty();
@@ -285,7 +289,7 @@ const ACT = {
     const { v } = await dialog({ title: titleOf(r), body: '<p>PDF 會直接下載。JSON 可以在另一台裝置匯入。</p>', buttons: [['del', '移到回收桶', 'danger'], ['json', '匯出 JSON'], ['pdf', '匯出 PDF', 'pri']] });
     if (v === 'pdf') exportPDF(V.rec); if (v === 'json') exportOne(V.rec); if (v === 'del') trashRecord(r.id);
   },
-  async cfLoad() { V.dirty = false; const { type, id } = V.rec; REC.set(id, await dbGet('records', id)); openRecord(type, id); },
+  async cfLoad() { V.dirty = false; const { type, id } = V.rec; REC.set(id, migrateRec(await dbGet('records', id))); openRecord(type, id); },
   async cfCopy() { collect(); const c = clone(V.rec); c.id = uid('r'); c.rev = 0; const k = MODULES[c.type].titleKey; c.f[k] = (c.f[k] || '') + '（另存）'; await saveRecord(c); V.dirty = false; REC.set(V.rec.id, await dbGet('records', V.rec.id)); location.hash = `#/${c.type}/${c.id}`; }
 };
 function drawChapters() { redraw('chapters', V.rec.chapters.map(chapterHTML).join('') + '<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button>'); }
