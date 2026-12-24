@@ -112,8 +112,16 @@ function loneFigLis(ed) {
     li.remove(); if (!L.children.length) L.remove();
   });
 }
+/* 沒有圖片的圖片框、跑到圖片外面的「圖片說明」：拿掉（有字的話留下那行字） */
+const noPic = f => !$$('img', f).some(i => i.dataset.fid || i.getAttribute('src'));
+function dropEmptyFigs(ed, keepWords = true) {
+  const toLine = (x, t) => { if (keepWords && t) { const p = document.createElement('p'); p.textContent = t; x.replaceWith(p); } else if (!t) x.remove(); };
+  $$('figcaption', ed).forEach(c => { if (!c.parentElement?.closest('figure')) toLine(c, c.textContent.replace(/\u200b/g, '').trim()); });
+  $$('figure', ed).forEach(f => { if (noPic(f)) toLine(f, ($('figcaption', f)?.textContent || '').replace(/\u200b/g, '').trim()); });
+  $$('.figrow', ed).forEach(r => { if (!$('figure', r)) r.remove(); });
+}
 function prepFigs(ed) {
-  fixRows(ed); liftFigs(ed); loneFigLis(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
+  dropEmptyFigs(ed); fixRows(ed); liftFigs(ed); loneFigLis(ed); mergeSplitLists(ed); $$('li', ed).forEach(figsAfterText);
   $$('figure', ed).forEach(f => {
     f.contentEditable = 'false'; f.draggable = true;
     let c = $('figcaption', f); if (!c) { c = document.createElement('figcaption'); f.append(c); }
@@ -506,6 +514,7 @@ async function histGo(ed, d) {
 document.addEventListener('focusin', e => { const ed = e.target.closest?.('.rich'); if (ed) histOf(ed); });
 document.addEventListener('pointerdown', e => { const ed = e.target.closest?.('.rich'); if (ed) histOf(ed); }, true);
 document.addEventListener('input', e => {
+  const ed0 = e.target.closest?.('.rich'); if (ed0 && !HIST_SKIP) dropEmptyFigs(ed0, false);
   const ed = e.target.closest?.('.rich'); if (!ed || HIST_SKIP) return; histOf(ed);
   clearTimeout(HIST_T); const typing = e.inputType && /^insert(Text|CompositionText)|^delete(Content|Word)/.test(e.inputType);
   if (typing) HIST_T = setTimeout(() => histSave(ed), 600); else histSave(ed);
@@ -563,11 +572,13 @@ function leaveFig(f, ed, back) {
 }
 document.addEventListener('keydown', e => {
   const c = e.target.closest?.('figcaption'); if (!c || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
-  const f = c.closest('figure'), ed = f?.closest('.rich'); if (!ed) return;
+  const f = c.closest('figure'), ed = c.closest('.rich'); if (!ed) return;
   const empty = !c.textContent.replace(/\u200b/g, '').trim();
   if (e.key !== 'Enter' && !(empty && ['Backspace', 'Delete'].includes(e.key))) return;
   e.preventDefault(); e.stopPropagation(); if (empty) c.innerHTML = '';
-  leaveFig(f, ed, e.key === 'Backspace'); edChanged(ed);
+  const gone = !f || noPic(f), box = f || c; leaveFig(box, ed, e.key === 'Backspace');
+  if (gone && e.key !== 'Enter') { box.remove(); toast('已刪除空的圖片框'); }
+  edChanged(ed);
 }, true);
 const blankN = n => n && ((n.nodeType === 3 && !n.nodeValue.replace(/\u200b/g, '').trim()) || n.nodeName === 'BR');
 function nearFig(r, back) { // 游標正旁邊是不是圖片（跳過空白）
