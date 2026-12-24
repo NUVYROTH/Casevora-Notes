@@ -82,7 +82,7 @@ async function recBlocks(r) {
     const s2 = { ...st }, cs = c.style || {}, fw = cs.fontWeight || '';
     if (/^(B|STRONG|TH)$/.test(c.tagName) || /bold|[6-9]00/.test(fw)) s2.b = true; if (/^(normal|[1-4]00)$/.test(fw)) s2.b = false;
     if (cs.color) s2.c = cs.color; if (cs.backgroundColor) s2.bg = cs.backgroundColor;
-    const fz = /^([\d.]+)r?em$/.exec(cs.fontSize || ''); if (fz) s2.z = +fz[1];
+    const fz = /^([\d.]+)r?em$/.exec(cs.fontSize || ''); if (fz) s2.z = { 0.85: .607, 1.2: .857, 1.4: 1, 1.7: 1.214 }[+fz[1]] ?? +fz[1]; // 舊的大小換算成新的基準
     if (c.tagName === 'A' && /^https?:\/\//i.test(c.getAttribute('href') || '')) s2.h = c.getAttribute('href');
     walk(c, s2); } } } }; walk(el, { b: b0 }); return linkRuns(rs); };
   const txt = rs => rs.map(x => x.t).join('').trim();
@@ -132,19 +132,19 @@ async function imgBytes(im) {
 const xmlE = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 async function buildDocx(recs) {
   const FONT = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft JhengHei" w:cs="Calibri"/>';
-  const run = (t, { b, sz = 24, color, u, bg } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
+  const run = (t, { b, sz = 34, color, u, bg } = {}) => t.split('\n').map((s, i) => `<w:r><w:rPr>${FONT}${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${u ? '<w:u w:val="single"/>' : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlE(s)}</w:t></w:r>`).join('');
   const para = (inner, ppr = '') => `<w:p><w:pPr>${ppr}<w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr>${inner}</w:p>`;
   const media = [], body = [], links = []; let pid = 1; const MAXW = 6100000;
-  const ro = (x, o) => ({ ...o, b: x.b ?? o.b, color: hexOf(x.c) || o.color, bg: hexOf(x.bg), sz: Math.round((o.sz || 24) * (x.z || 1)) });
+  const ro = (x, o) => ({ ...o, b: x.b ?? o.b, color: hexOf(x.c) || o.color, bg: hexOf(x.bg), sz: Math.round((o.sz || 34) * (x.z || 1)) });
   const rr = (rs, o = {}) => rs.map(x => x.h ? `<w:hyperlink r:id="rIdL${links.push(x.h)}" w:history="1">${run(x.t, { ...ro(x, o), color: '0563C1', u: 1 })}</w:hyperlink>` : run(x.t, ro(x, o))).join('');
   const jc = k => k.al === 'center' ? '<w:jc w:val="center"/>' : '';
   for (const [i, { blocks }] of recs.entries()) {
     if (i) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     for (const k of blocks) {
-      if (k.t === 'h1') { body.push(para(k.runs.map(x => run(x.t, { b: true, sz: 36 })).join(''), '<w:keepNext/>')); if (k.sub) body.push(para(run(k.sub, { sz: 20, color: '666666' }))); }
-      else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 24 }), '<w:keepNext/>' + jc(k)));
-      else if (k.t === 'h2') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 28, color: 'B4463C' }), '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="E8B4AE"/></w:pBdr>'));
-      else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 24 }), '<w:keepNext/>' + jc(k)));
+      if (k.t === 'h1') { body.push(para(k.runs.map(x => run(x.t, { b: true, sz: 44 })).join(''), '<w:keepNext/>')); if (k.sub) body.push(para(run(k.sub, { sz: 20, color: '666666' }))); }
+      else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 34 }), '<w:keepNext/>' + jc(k)));
+      else if (k.t === 'h2') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 38, color: 'B4463C' }), '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="E8B4AE"/></w:pBdr>'));
+      else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 34 }), '<w:keepNext/>' + jc(k)));
       else if (k.t === 'p') body.push(para(rr(k.runs), jc(k)));
       else if (k.t === 'li') body.push(para(run(k.mark + ' ', {}) + rr(k.runs), `<w:ind w:left="${360 + k.lvl * 360}" w:hanging="300"/>`));
       else if (k.t === 'kv') body.push(para(run(k.k + '：', { b: true, color: '555555' }) + rr(linkRuns([{ t: k.v }]))));
@@ -156,13 +156,13 @@ async function buildDocx(recs) {
           runs += `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
         }
         body.push(`<w:p><w:pPr><w:spacing w:after="60"/></w:pPr>${runs}</w:p>`);
-        const caps = k.items.map(i => i.cap).filter(Boolean).join('　｜　'); if (caps) body.push(para(run(caps, { sz: 24, color: '777777' })));
+        const caps = k.items.map(i => i.cap).filter(Boolean).join('　｜　'); if (caps) body.push(para(run(caps, { sz: 34, color: '777777' })));
       }
       else if (k.t === 'img') {
         const m = await imgBytes(k.im), n = media.length + 1; media.push([`word/media/image${n}.${m.ext}`, m.data, m.ext]);
         const cx = Math.round(MAXW * Math.min(100, k.w) / 100), cy = Math.round(cx * m.h / m.w), id = pid++;
         body.push(`<w:p><w:pPr><w:jc w:val="${k.al === 'left' ? 'left' : k.al === 'right' ? 'right' : 'center'}"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
-        if (k.cap) body.push(para(run(k.cap, { sz: 24, color: '777777' }), '<w:jc w:val="center"/>'));
+        if (k.cap) body.push(para(run(k.cap, { sz: 34, color: '777777' }), '<w:jc w:val="center"/>'));
       }
     }
   }
@@ -222,7 +222,7 @@ async function buildPdf(recs) {
     }
     if (cur.length) L.push(cur); return L;
   };
-  const text = (rs, { sz = 12, lh = 1.65, indent = 0, color = ink, gap = 6, mark = '', keep = 0, al = '' } = {}) => {
+  const text = (rs, { sz = 16.8, lh = 1.6, indent = 0, color = ink, gap = 6, mark = '', keep = 0, al = '' } = {}) => {
     const L = lines(rs, sz, CW - indent * S);
     const hOf = line => sz * lh * S * Math.max(1, ...line.map(p => p.z || 1));
     if (keep && L.length && y + hOf(L[0]) + keep > PH - MB) newPage();
@@ -262,9 +262,9 @@ async function buildPdf(recs) {
       else if (k.t === 'h3') { C.h3 = short(kt); C.item = ''; }
       else if (k.t === 'li') C.item = short((k.mark === '•' ? '' : k.mark + ' ') + kt);
       else if (k.t === 'p') C.item = short(kt);
-      if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 18, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: T.muted, gap: 10 }); }
+      if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 22, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: T.muted, gap: 10 }); }
       else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { gap: 4, al: k.al }); }
-      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 13.5, lh: 1.4, color: mc, gap: 2 }); x.fillStyle = mc; x.fillRect(MX, y, CW, 1.5 * S); y += 8 * S; }
+      else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 19, lh: 1.4, color: mc, gap: 2 }); x.fillStyle = mc; x.fillRect(MX, y, CW, 1.5 * S); y += 8 * S; }
       else if (k.t === 'h3') text(k.runs, { gap: 3, keep: 40 * S, al: k.al });
       else if (k.t === 'p') text(k.runs, { al: k.al });
       else if (k.t === 'li') text(k.runs, { indent: 18 + k.lvl * 16, mark: k.mark, gap: 3 });
