@@ -83,16 +83,15 @@ function plLine(p) {
 }
 /* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
 const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `已扣手續費 ${L[0].rate}%×2`; const v = [...new Set(L.map(p => plNum(p.fee)))]; return `手續費約 ${v.join('～')} U（已算進去）`; };
-const overNote = f => `全倉：超過的部分扣帳戶其他餘額\n逐倉：最多賠${num(f.margin) > 0 ? ` ${plNum(num(f.margin))} U` : '本金'}，停損前就被強制平倉`;
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
   if (k === 'plannedPL') {
     if (!hasPL(f)) return '';
     const L = [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]); if (!L.length) return '';
     const net = L[0][1].net;
-    return [net ? `實際保證金 ${plNum(net)} U` : '', ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1])), L.some(x => x[1].wiped) ? overNote(f) : ''].filter(Boolean).join('\n');
+    return [net ? `實際保證金 ${plNum(net)} U` : '', ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
   }
-  if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? [plLine(p), feeLine([p]), p.wiped ? overNote(f) : ''].filter(Boolean).join('\n') : ''; }
+  if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? [plLine(p), feeLine([p])].filter(Boolean).join('\n') : ''; }
   return rrText(f, k);
 }
 const calcHint = k => k.endsWith('PL') ? '填槓桿或本金，加上價位就會自動算' : '填好價位就會自動算';
