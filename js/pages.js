@@ -16,9 +16,10 @@ function winPanel() {
   const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small><em>盈虧比 <b>${w.avg}</b></em><small>合計 ${w.sum}</small></div>`;
   const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win}勝${w.lose}敗</td><td><b>${w.avg}</b></td><td>${w.sum}</td></tr>`;
   const table = (title, rows) => `<table><caption>${title}</caption><thead><tr><th>期間</th><th>勝率</th><th>勝敗</th><th>盈虧比</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table>`;
-  return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2><div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">勝率只算「止盈」「止損」。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p>
+  return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2>
   <details ${WIN_OPEN ? 'open' : ''}><summary>📊 統計分析：看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
-  ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details></section>`;
+  ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details>
+  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">勝率只算「止盈」「止損」。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
 }
 document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
