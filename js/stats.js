@@ -1,6 +1,6 @@
-/* 統計分析：選年度／每月／每週，看數字卡、交易分析、趨勢圖、依期間分組的紀錄；可選項目匯出 Excel 或備份檔 */
+/* 統計分析：選年度／每季／每月／每週，看數字卡、交易分析、趨勢圖、依期間分組的紀錄；可選項目匯出 Excel 或備份檔 */
 'use strict';
-const ST_MODES = [['y', '年度'], ['m', '每月'], ['w', '每週']];
+const ST_MODES = [['y', '年度'], ['q', '每季'], ['m', '每月'], ['w', '每週']];
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const monOf = s => { const d = pd(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); };
@@ -16,24 +16,30 @@ const STV = (() => { const t = ymd(); return { mode: 'm', y: +t.slice(0, 4), m: 
 function stRange(v = STV) {
   let from, to, label, pf, pt;
   if (v.mode === 'y') { from = `${v.y}-01-01`; to = `${v.y}-12-31`; label = `${v.y} 年`; pf = `${v.y - 1}-01-01`; pt = `${v.y - 1}-12-31`; }
+  else if (v.mode === 'q') { const q = Math.ceil(v.m / 3), py = q === 1 ? v.y - 1 : v.y, pq = q === 1 ? 4 : q - 1; from = `${v.y}-${p2(q * 3 - 2)}-01`; to = lastOfM(v.y, q * 3); label = `${v.y} 年 Q${q}`; pf = `${py}-${p2(pq * 3 - 2)}-01`; pt = lastOfM(py, pq * 3); }
   else if (v.mode === 'm') { const mm = p2(v.m); from = `${v.y}-${mm}-01`; to = lastOfM(v.y, v.m); label = `${v.y} 年 ${v.m} 月`; const py = v.m === 1 ? v.y - 1 : v.y, pm = v.m === 1 ? 12 : v.m - 1; pf = `${py}-${p2(pm)}-01`; pt = lastOfM(py, pm); }
   else { from = v.w; to = addD(v.w, 6); label = `${v.w.slice(0, 4)} 年 ${md(from)}–${md(to)} 那一週`; pf = addD(v.w, -7); pt = addD(v.w, -1); }
   const today = ymd();
   if (today >= from && today < to) { const days = Math.round((pd(today) - pd(from)) / 864e5); const cut = addD(pf, days); if (cut < pt) pt = cut; }
-  return { from, to, label, pf, pt, prevName: { y: '去年', m: '上月', w: '上週' }[v.mode] };
+  return { from, to, label, pf, pt, prevName: { y: '去年', q: '上季', m: '上月', w: '上週' }[v.mode] };
 }
 const inR = (r, a, b) => { const d = dateOf(r); return d && d >= a && d <= b; };
 /* 細分：年度看 12 個月、每月看每週、每週看每天 */
 function buckets(v = STV) {
   const R = stRange(v);
   if (v.mode === 'y') return Array.from({ length: 12 }, (_, i) => ({ l: `${i + 1}月`, a: `${v.y}-${p2(i + 1)}-01`, b: lastOfM(v.y, i + 1) }));
+  if (v.mode === 'q') { const q = Math.ceil(v.m / 3); return [2, 1, 0].map(k => q * 3 - k).map(m => ({ l: `${m}月`, a: `${v.y}-${p2(m)}-01`, b: lastOfM(v.y, m) })); }
   if (v.mode === 'w') return Array.from({ length: 7 }, (_, i) => { const d = addD(R.from, i); return { l: `${md(d)}(${'一二三四五六日'[i]})`, a: d, b: d }; });
   const out = []; for (let s = monOf(R.from); s <= R.to; s = addD(s, 7)) { const a = s < R.from ? R.from : s, e = addD(s, 6), b = e > R.to ? R.to : e; out.push({ l: `${md(a)}–${md(b)}`, a, b }); }
   return out;
 }
+/* 統計頁的歸期：交易單看出場日期，沒填看進場日期；選了結果就算已出場 */
+const stDate = r => (r.type === 'ticket' && r.f.exitDate) || dateOf(r);
+const inS = (r, a, b) => { const d = stDate(r); return d && d >= a && d <= b; };
+const isDone = r => r.f.status === ST_DONE || !!r.f.result;
 /* 一段期間的數字 */
 function calc(recs) {
-  const T = recs.filter(r => r.type === 'ticket'), D = T.filter(r => r.f.status === ST_DONE), win = D.filter(r => r.f.result === '止盈').length, lose = D.filter(r => r.f.result === '止損').length;
+  const T = recs.filter(r => r.type === 'ticket'), D = T.filter(isDone), win = D.filter(r => r.f.result === '止盈').length, lose = D.filter(r => r.f.result === '止損').length;
   const P = D.map(pnlOf).filter(v => v !== null), R = D.map(r => rrOf(r.f, 'realRR')).filter(v => v !== null);
   return { live: recs.filter(r => r.type === 'live').length, cls: recs.filter(r => r.type === 'class').length, t: T.length, done: D.length, open: T.length - D.length, win, lose,
     rate: win + lose ? win / (win + lose) * 100 : null, pnl: P.length ? P.reduce((a, b) => a + b, 0) : null, avgR: R.length ? R.reduce((a, b) => a + b, 0) / R.length : null };
@@ -67,9 +73,11 @@ function donut(parts) {
   const arcs = parts.filter(p => p.n).map(p => { const len = p.n / tot * C, s = `<circle cx="60" cy="60" r="44" fill="none" stroke="${p.c}" stroke-width="22" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"><title>${p.l} ${p.n} 筆</title></circle>`; off += len; return s; }).join('');
   return `<div class="dn"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="交易結果"><circle cx="60" cy="60" r="44" fill="none" stroke="var(--line)" stroke-width="22"/>${arcs}<text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">${tot}</text><text x="60" y="76" text-anchor="middle" font-size="11" fill="currentColor">筆</text></svg><div class="dnleg">${parts.map(p => `<button type="button" data-act="stList" data-k="res" data-v="${esc(p.l)}"><i style="background:${p.c}"></i><span>${p.l}</span><b>${p.n}</b><small>${Math.round(p.n / tot * 100)}%</small></button>`).join('')}</div></div>`;
 }
+/* 手機上圖表用窄一點的畫布，字才不會縮到看不清楚 */
+const chartW = () => innerWidth <= 820 ? 420 : 960;
 /* 折線圖：各細分期間的直播、上課、交易單數 */
 function lineChart(B, series) {
-  const W = 960, H = 220, L = 40, Rt = 50, Tp = 12, Bt = 34, max = Math.max(1, ...series.flatMap(s => s.v)), n = B.length;
+  const W = chartW(), H = 220, L = 40, Rt = 50, Tp = 12, Bt = 34, max = Math.max(1, ...series.flatMap(s => s.v)), n = B.length;
   const x = i => L + 40 + (n === 1 ? (W - L - Rt - 40) / 2 : i * (W - L - Rt - 40) / (n - 1)), y = v => Tp + (H - Tp - Bt) * (1 - v / max);
   const ticks = [...new Set([0, Math.round(max / 2), max])];
   return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="數量趨勢">${ticks.map(t => `<line x1="${L}" x2="${W - Rt}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="currentColor">${t}</text>`).join('')}
@@ -77,54 +85,58 @@ function lineChart(B, series) {
   ${series.map((s, k) => `<polyline points="${s.v.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${s.c}" stroke-width="${7 - k * 2.2}" stroke-opacity="${k ? 1 : .55}" stroke-linejoin="round"/>${s.v.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.c}" stroke="#fff" stroke-width="1.5"><title>${esc(B[i].l)} ${s.l}：${v}</title></circle>`).join('')}`).join('')}</svg>
   <div class="lcleg">${series.map(s => `<span><i style="background:${s.c}"></i>${s.l} ${s.v.reduce((a, b) => a + b, 0)}</span>`).join('')}</div>`;
 }
-function pnlChart(B, vals) {
-  if (vals.every(v => v === null)) return '<p class="muted small">這段期間沒有填「損益金額」的已出場交易單。</p>';
-  const W = 960, H = 200, L = 60, Tp = 12, Bt = 34, mx = Math.max(1, ...vals.map(v => Math.abs(v || 0))), n = B.length, bw = (W - L - 10) / n, y0 = Tp + (H - Tp - Bt) / 2, sc = (H - Tp - Bt) / 2 / mx;
-  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="損益"><line x1="${L}" x2="${W - 10}" y1="${y0}" y2="${y0}" stroke="var(--soft)"/><text x="${L - 6}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="currentColor">0</text><text x="${L - 6}" y="${Tp + 8}" text-anchor="end" font-size="11" fill="currentColor">${stN(mx, 0)}</text>
-  ${vals.map((v, i) => { const cx = L + i * bw; const lab = `<text x="${cx + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="${n > 8 ? 10 : 11}" fill="currentColor">${esc(B[i].l)}</text>`; if (!v) return lab; const h = Math.abs(v) * sc; return `<rect x="${cx + bw * .2}" width="${bw * .6}" y="${v > 0 ? y0 - h : y0}" height="${Math.max(1, h)}" rx="3" fill="${v > 0 ? '#1b8a4a' : '#c8372d'}"><title>${esc(B[i].l)} 損益：${v > 0 ? '+' : ''}${stN(v)}</title></rect>${lab}`; }).join('')}</svg>`;
+function pnlChart(B, vals, name = '損益', empty = '這段期間沒有填「損益金額」的已出場交易單。') {
+  if (vals.every(v => v === null)) return `<p class="muted small">${empty}</p>`;
+  const W = chartW(), H = 200, L = 60, Tp = 12, Bt = 34, mx = Math.max(1, ...vals.map(v => Math.abs(v || 0))), n = B.length, bw = (W - L - 10) / n, y0 = Tp + (H - Tp - Bt) / 2, sc = (H - Tp - Bt) / 2 / mx;
+  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name}"><line x1="${L}" x2="${W - 10}" y1="${y0}" y2="${y0}" stroke="var(--soft)"/><text x="${L - 6}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="currentColor">0</text><text x="${L - 6}" y="${Tp + 8}" text-anchor="end" font-size="11" fill="currentColor">${stN(mx, 0)}</text>
+  ${vals.map((v, i) => { const cx = L + i * bw; const lab = `<text x="${cx + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="${n > 8 ? 10 : 11}" fill="currentColor">${esc(B[i].l)}</text>`; if (!v) return lab; const h = Math.abs(v) * sc; return `<rect x="${cx + bw * .2}" width="${bw * .6}" y="${v > 0 ? y0 - h : y0}" height="${Math.max(1, h)}" rx="3" fill="${v > 0 ? '#1b8a4a' : '#c8372d'}"><title>${esc(B[i].l)} ${name}：${v > 0 ? '+' : ''}${stN(v)}</title></rect>${lab}`; }).join('')}</svg>`;
 }
 const typeIc = r => MODULES[r.type].icon;
 const recLi = r => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${typeIc(r)} ${esc(titleOf(r))}</span>${badge(r)}${r.type === 'ticket' && r.f.result ? `<span class="muted">${esc(r.f.result)}${pnlOf(r) !== null ? ' ' + (pnlOf(r) > 0 ? '+' : '') + stN(pnlOf(r)) : ''}</span>` : ''}<time>${showDate(dateOf(r)).slice(5)}</time></a></li>`;
 
 function periodBar() {
-  const v = STV, yrs = [...new Set([...live().map(dateOf).filter(Boolean).map(d => +d.slice(0, 4)), +ymd().slice(0, 4), v.y, +v.w.slice(0, 4)])].sort((a, b) => b - a);
+  const v = STV, yrs = [...new Set([...live().map(stDate).filter(Boolean).map(d => +d.slice(0, 4)), +ymd().slice(0, 4), v.y, +v.w.slice(0, 4)])].sort((a, b) => b - a);
   const wy = +v.w.slice(0, 4), weeks = []; for (let s = monOf(`${wy}-01-04`); s.slice(0, 4) <= String(wy); s = addD(s, 7)) if (s.slice(0, 4) === String(wy) || addD(s, 6).slice(0, 4) === String(wy)) weeks.push(s);
   const ySel = (val, act) => `<select data-st="${act}" aria-label="年份">${yrs.map(y => `<option value="${y}" ${y === val ? 'selected' : ''}>${y} 年</option>`).join('')}</select>`;
   return `<div class="pbar"><div class="pseg" role="group" aria-label="統計期間">${ST_MODES.map(([k, l]) => `<button type="button" data-act="stMode" data-v="${k}" class="${v.mode === k ? 'on' : ''}" aria-pressed="${v.mode === k}">${l}</button>`).join('')}</div>
   <div class="pnav"><button type="button" class="parr" data-act="stStep" data-v="-1" aria-label="上一期">◀</button>
   ${v.mode === 'w' ? `${ySel(wy, 'wy')}<select data-st="w" aria-label="哪一週">${weeks.map((s, i) => `<option value="${s}" ${s === v.w ? 'selected' : ''}>第 ${i + 1} 週 ${md(s)}–${md(addD(s, 6))}</option>`).join('')}</select>` : ySel(v.y, 'y')}
+  ${v.mode === 'q' ? `<select data-st="q" aria-label="哪一季">${[1, 2, 3, 4].map(i => `<option value="${i}" ${i === Math.ceil(v.m / 3) ? 'selected' : ''}>Q${i}</option>`).join('')}</select>` : ''}
   ${v.mode === 'm' ? `<select data-st="m" aria-label="月份">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 === v.m ? 'selected' : ''}>${i + 1} 月</option>`).join('')}</select>` : ''}
   <button type="button" class="parr" data-act="stStep" data-v="1" aria-label="下一期">▶</button></div><button type="button" class="btn" data-act="stToday">今天這一期</button></div>`;
 }
 function statsPage() {
-  const R = stRange(), all = live(), cur = all.filter(r => inR(r, R.from, R.to)), prev = all.filter(r => inR(r, R.pf, R.pt)), c = calc(cur), p = calc(prev); ST_LAST = cur;
+  const R = stRange(), all = live(), cur = all.filter(r => inS(r, R.from, R.to)), prev = all.filter(r => inS(r, R.pf, R.pt)), c = calc(cur), p = calc(prev); ST_LAST = cur;
   const tip = `${R.prevName}（${showDate(R.pf)}～${showDate(R.pt)}）`, T = cur.filter(r => r.type === 'ticket'), B = buckets();
-  const cnt = (b, t) => cur.filter(r => r.type === t && inR(r, b.a, b.b)).length;
-  const bPnl = B.map(b => { const v = calc(T.filter(r => inR(r, b.a, b.b))).pnl; return v; });
-  const res = [...RESULTS.map((l, i) => ({ l, n: T.filter(r => r.f.status === ST_DONE && r.f.result === l).length, c: ['#1b8a4a', '#c8372d', '#7a8699', '#e39a1f'][i] })),
-    { l: '已出場未填結果', n: T.filter(r => r.f.status === ST_DONE && !RESULTS.includes(r.f.result)).length, c: '#b9a77e' }, { l: '計畫中／持倉中', n: T.filter(r => r.f.status !== ST_DONE).length, c: '#cfd6e2' }].filter(x => x.n || RESULTS.includes(x.l));
-  const grp = { y: [b => b.l], m: [b => `${b.l} 那週`], w: [b => b.l] }[STV.mode][0];
-  const groups = B.map(b => ({ l: grp(b), L: cur.filter(r => inR(r, b.a, b.b)).sort((x, y) => dateOf(y).localeCompare(dateOf(x)) || y.createdAt - x.createdAt) })).reverse();
-  const noDate = all.filter(r => !dateOf(r)).length;
+  const cnt = (b, t) => cur.filter(r => r.type === t && inS(r, b.a, b.b)).length;
+  const bPnl = B.map(b => { const v = calc(T.filter(r => inS(r, b.a, b.b))).pnl; return v; });
+  const bR = B.map(b => { const L = T.filter(r => inS(r, b.a, b.b)).map(r => rrOf(r.f, 'realRR')).filter(v => v !== null); return L.length ? Math.round(L.reduce((x, y) => x + y, 0) * 100) / 100 : null; });
+  const res = [...RESULTS.map((l, i) => ({ l, n: T.filter(r => r.f.result === l).length, c: ['#1b8a4a', '#c8372d', '#7a8699', '#e39a1f'][i] })),
+    { l: '已出場未填結果', n: T.filter(r => isDone(r) && !RESULTS.includes(r.f.result)).length, c: '#b9a77e' }, { l: '計畫中／持倉中', n: T.filter(r => !isDone(r)).length, c: '#cfd6e2' }].filter(x => x.n || RESULTS.includes(x.l));
+  const grp = { y: [b => b.l], q: [b => b.l], m: [b => `${b.l} 那週`], w: [b => b.l] }[STV.mode][0];
+  const groups = B.map(b => ({ l: grp(b), L: cur.filter(r => inS(r, b.a, b.b)).sort((x, y) => dateOf(y).localeCompare(dateOf(x)) || y.createdAt - x.createdAt) })).reverse();
+  const noDate = all.filter(r => !stDate(r)).length;
   return head('📊', '統計分析', `<button type="button" class="btn pri" data-act="statExport">⬇ 匯出</button>`) + periodBar()
-    + `<p class="muted small stnote">${esc(R.label)}（${showDate(R.from)}～${showDate(R.to)}）。依每筆的${['直播日期', '上課日期', '進場日期'].join('、')}分到各期。▲▼ 是比${tip}。${noDate ? `另有 ${noDate} 筆沒填日期，沒算進來。` : ''}</p>`
-    + `<div class="stats skpi">${kpi(c.live, '直播筆記', 'm-live', '📺', chg(c.live, p.live, 1, false, tip), 'data-k="type" data-v="live"')}${kpi(c.cls, '上課筆記', 'm-class', '🎓', chg(c.cls, p.cls, 1, false, tip), 'data-k="type" data-v="class"')}${kpi(c.t, '交易單', 'm-ticket', '📋', chg(c.t, p.t, 0, false, tip), 'data-k="type" data-v="ticket"')}${kpi(c.done, '已出場', 'm-ticket', '✅', chg(c.done, p.done, 0, false, tip), 'data-k="done" data-v="1"')}${kpi(c.rate === null ? '—' : Math.round(c.rate) + '%', '勝率', 'm-ticket', '🏆', chg(c.rate, p.rate, 1, true, tip))}${kpi(c.pnl === null ? '—' : (c.pnl > 0 ? '+' : '') + stN(c.pnl), '損益合計', 'm-ticket ' + (c.pnl > 0 ? 'pos' : c.pnl < 0 ? 'neg' : ''), '💰', chg(c.pnl, p.pnl, 1, false, tip))}${kpi(c.avgR === null ? '—' : stN(c.avgR) + ' R', '平均實際盈虧比', 'm-ticket', '📐', chg(c.avgR, p.avgR, 1, false, tip))}</div>`
+    + `<p class="muted small stnote">${esc(R.label)}（${showDate(R.from)}～${showDate(R.to)}）。依直播日期、上課日期分到各期；交易單看出場日期，沒填看進場日期。▲▼ 是比${tip}。${noDate ? `另有 ${noDate} 筆沒填日期，沒算進來。` : ''}</p>`
+    + `<div class="stats skpi">${kpi(c.live, '直播筆記', 'm-live', '📺', chg(c.live, p.live, 1, false, tip), 'data-k="type" data-v="live"')}${kpi(c.cls, '上課筆記', 'm-class', '🎓', chg(c.cls, p.cls, 1, false, tip), 'data-k="type" data-v="class"')}${kpi(c.t, '交易單', 'm-ticket', '📋', chg(c.t, p.t, 0, false, tip), 'data-k="type" data-v="ticket"')}${kpi(c.done, '已出場', 'm-ticket', '✅', chg(c.done, p.done, 0, false, tip), 'data-k="done" data-v="1"')}${kpi(c.rate === null ? '—' : Math.round(c.rate) + '%', '勝率', 'm-ticket', '🏆', chg(c.rate, p.rate, 1, true, tip))}${kpi(c.pnl === null ? '—' : (c.pnl > 0 ? '+' : '') + stN(c.pnl), '損益合計', 'm-ticket ' + (c.pnl > 0 ? 'pos' : c.pnl < 0 ? 'neg' : ''), '💰', chg(c.pnl, p.pnl, 1, false, tip))}${kpi(c.avgR === null ? '—' : stN(c.avgR) + ' R', '盈虧比（平均）', 'm-ticket', '📐', chg(c.avgR, p.avgR, 1, false, tip))}</div>`
     + `<div class="stgrid"><section class="panel"><h2>🥧 交易結果</h2>${donut(res)}<p class="muted small">勝率只算止盈和止損；損益合計只算已出場、有填「損益金額」的單。</p></section>
     <section class="panel"><h2>💱 依商品</h2>${hbars(groupBy(T, r => r.f.item).slice(0, 10).map(g => ({ k: 'item', v: g.v, n: g.n, x: tradeX(g.L) })))}</section>
     <section class="panel"><h2>🎯 依進場依據</h2>${hbars(groupBy(T, setupsOf).slice(0, 10).map(g => ({ k: 'setup', v: g.v, n: g.n, x: tradeX(g.L) })))}<p class="muted small">一筆寫了兩個依據（用「、」分開），兩個各算一次。</p></section>
     <section class="panel"><h2>🗂️ 交易類別</h2>${hbars(groupBy(T, r => r.f.cat).map(g => ({ k: 'tcat', v: g.v, n: g.n, x: tradeX(g.L) })))}</section>
     <section class="panel"><h2>📺 直播分類</h2>${hbars(groupBy(cur.filter(r => r.type === 'live'), r => r.f.cat || '尚未分類').map(g => ({ k: 'lcat', v: g.v, n: g.n })), 0, '場')}</section>
     <section class="panel"><h2>🎤 講者</h2>${hbars(groupBy(cur.filter(r => r.type !== 'ticket'), r => r.f.speaker || r.f.teacher).slice(0, 10).map(g => ({ k: 'who', v: g.v, n: g.n })))}</section></div>`
-    + `<section class="panel"><h2>📈 ${{ y: '每月', m: '每週', w: '每天' }[STV.mode]}趨勢</h2>${lineChart(B, [{ l: '直播筆記', c: '#d9534f', v: B.map(b => cnt(b, 'live')) }, { l: '上課筆記', c: '#3f9d71', v: B.map(b => cnt(b, 'class')) }, { l: '交易單', c: '#2a78d6', v: B.map(b => cnt(b, 'ticket')) }])}
-    <h3>損益</h3>${pnlChart(B, bPnl)}
-    <details class="sttbl"><summary>看數字表格</summary><div class="tscroll"><table><thead><tr><th>期間</th><th>直播</th><th>上課</th><th>交易單</th><th>已出場</th><th>勝率</th><th>損益</th></tr></thead><tbody>${B.map((b, i) => { const k = calc(cur.filter(r => inR(r, b.a, b.b))); return `<tr><td>${esc(b.l)}</td><td>${k.live}</td><td>${k.cls}</td><td>${k.t}</td><td>${k.done}</td><td>${k.rate === null ? '—' : Math.round(k.rate) + '%'}</td><td>${bPnl[i] === null ? '—' : (bPnl[i] > 0 ? '+' : '') + stN(bPnl[i])}</td></tr>`; }).join('')}</tbody></table></div></details></section>`
-    + `<section class="panel"><h2>📅 ${{ y: '依月份', m: '依週', w: '依日期' }[STV.mode]}分組的紀錄（${cur.length}）</h2>${cur.length ? groups.filter(g => g.L.length).map((g, i) => `<details class="stgrp" ${i < 2 ? 'open' : ''}><summary><b>${esc(g.l)}</b><span class="muted">📺 ${g.L.filter(r => r.type === 'live').length}　🎓 ${g.L.filter(r => r.type === 'class').length}　📋 ${g.L.filter(r => r.type === 'ticket').length}</span></summary><ul class="mini">${g.L.map(recLi).join('')}</ul></details>`).join('') : '<p class="muted">這段期間沒有紀錄。按 ◀ 看上一期，或換成「年度」。</p>'}</section>`;
+    + `<section class="panel"><h2>📈 ${{ y: '每月', q: '每月', m: '每週', w: '每天' }[STV.mode]}趨勢</h2>${lineChart(B, [{ l: '直播筆記', c: '#d9534f', v: B.map(b => cnt(b, 'live')) }, { l: '上課筆記', c: '#3f9d71', v: B.map(b => cnt(b, 'class')) }, { l: '交易單', c: '#2a78d6', v: B.map(b => cnt(b, 'ticket')) }])}
+    <h3>盈虧比合計（R）長條圖</h3>${pnlChart(B, bR, 'R', '這段期間沒有填好進場、停損、出場價的交易單。')}
+    <h3>損益金額</h3>${pnlChart(B, bPnl)}
+    <details class="sttbl"><summary>看數字表格</summary><div class="tscroll"><table><thead><tr><th>期間</th><th>直播</th><th>上課</th><th>交易單</th><th>已出場</th><th>勝率</th><th>損益</th></tr></thead><tbody>${B.map((b, i) => { const k = calc(cur.filter(r => inS(r, b.a, b.b))); return `<tr><td>${esc(b.l)}</td><td>${k.live}</td><td>${k.cls}</td><td>${k.t}</td><td>${k.done}</td><td>${k.rate === null ? '—' : Math.round(k.rate) + '%'}</td><td>${bPnl[i] === null ? '—' : (bPnl[i] > 0 ? '+' : '') + stN(bPnl[i])}</td></tr>`; }).join('')}</tbody></table></div></details></section>`
+    + `<section class="panel"><h2>📅 ${{ y: '依月份', q: '依月份', m: '依週', w: '依日期' }[STV.mode]}分組的紀錄（${cur.length}）</h2>${cur.length ? groups.filter(g => g.L.length).map((g, i) => `<details class="stgrp" ${i < 2 ? 'open' : ''}><summary><b>${esc(g.l)}</b><span class="muted">📺 ${g.L.filter(r => r.type === 'live').length}　🎓 ${g.L.filter(r => r.type === 'class').length}　📋 ${g.L.filter(r => r.type === 'ticket').length}</span></summary><ul class="mini">${g.L.map(recLi).join('')}</ul></details>`).join('') : '<p class="muted">這段期間沒有紀錄。按 ◀ 看上一期，或換成「年度」。</p>'}</section>`;
 }
-/* 統計分析頁已拿掉（CC 不需要）；這個檔案保留匯出 Excel 用的工具 */
+PAGES.stats = () => statsPage();
 const reStats = () => { if ((location.hash.slice(2).split('?')[0] || '') === 'stats') { $('#main').innerHTML = statsPage() + guideBox('stats'); } };
 function stStep(dir) {
   const v = STV;
   if (v.mode === 'y') v.y += dir;
+  else if (v.mode === 'q') { v.m = Math.ceil(v.m / 3) * 3 - 2 + 3 * dir; if (v.m < 1) { v.m += 12; v.y--; } if (v.m > 12) { v.m -= 12; v.y++; } }
   else if (v.mode === 'm') { v.m += dir; if (v.m < 1) { v.m = 12; v.y--; } if (v.m > 12) { v.m = 1; v.y++; } }
   else v.w = addD(v.w, 7 * dir);
 }
@@ -134,8 +146,8 @@ Object.assign(ACT, {
   stToday() { const t = ymd(); Object.assign(STV, { y: +t.slice(0, 4), m: +t.slice(5, 7), w: monOf(t) }); reStats(); },
   stList(b) {
     const k = b.dataset.k, v = b.dataset.v; if (!k) return;
-    const L = ST_LAST.filter(r => k === 'type' ? r.type === v : k === 'done' ? r.type === 'ticket' && r.f.status === ST_DONE : k === 'item' ? r.type === 'ticket' && r.f.item === v : k === 'setup' ? r.type === 'ticket' && setupsOf(r).includes(v) : k === 'tcat' ? r.type === 'ticket' && r.f.cat === v : k === 'lcat' ? r.type === 'live' && (r.f.cat || '尚未分類') === v : k === 'who' ? r.type !== 'ticket' && (r.f.speaker || r.f.teacher) === v
-      : k === 'res' ? r.type === 'ticket' && (v === '計畫中／持倉中' ? r.f.status !== ST_DONE : v === '已出場未填結果' ? r.f.status === ST_DONE && !RESULTS.includes(r.f.result) : r.f.status === ST_DONE && r.f.result === v) : false)
+    const L = ST_LAST.filter(r => k === 'type' ? r.type === v : k === 'done' ? r.type === 'ticket' && isDone(r) : k === 'item' ? r.type === 'ticket' && r.f.item === v : k === 'setup' ? r.type === 'ticket' && setupsOf(r).includes(v) : k === 'tcat' ? r.type === 'ticket' && r.f.cat === v : k === 'lcat' ? r.type === 'live' && (r.f.cat || '尚未分類') === v : k === 'who' ? r.type !== 'ticket' && (r.f.speaker || r.f.teacher) === v
+      : k === 'res' ? r.type === 'ticket' && (v === '計畫中／持倉中' ? !isDone(r) : v === '已出場未填結果' ? isDone(r) && !RESULTS.includes(r.f.result) : r.f.result === v) : false)
       .sort((a, c) => dateOf(c).localeCompare(dateOf(a)));
     const name = { type: MODULES[v]?.name, done: '已出場的交易單' }[k] || v;
     dialog({ title: `${name}（${L.length} 筆）`, wide: true, body: L.length ? `<ul class="mini stdl">${L.map(recLi).join('')}</ul><p class="muted small">點標題會打開那一筆；按瀏覽器的上一頁就回到統計。</p>` : '<p>這段期間沒有。</p>', buttons: [] });
@@ -144,7 +156,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('change', e => {
   const k = e.target.dataset?.st; if (!k) return; const v = STV, val = e.target.value;
-  if (k === 'y') v.y = +val; if (k === 'm') v.m = +val; if (k === 'w') v.w = val;
+  if (k === 'y') v.y = +val; if (k === 'm') v.m = +val; if (k === 'q') v.m = +val * 3 - 2; if (k === 'w') v.w = val;
   if (k === 'wy') v.w = monOf(`${val}-${v.w.slice(5)}`.replace(/-02-(29|30|31)$/, '-02-28'));
   reStats();
 });
@@ -166,7 +178,7 @@ async function statExport(_, preType) {
     <label class="opt"><input type="radio" name="range" value="all" ${onStats ? '' : 'checked'}> 全部紀錄</label>
     <label class="opt"><input type="radio" name="range" value="custom"> 自訂日期</label><div class="exdates"><input type="date" name="from" aria-label="開始日期"> 到 <input type="date" name="to" aria-label="結束日期"></div></fieldset>
     <fieldset><legend>2. 要匯出哪些</legend>${tps}</fieldset>
-    <fieldset><legend>3. 分類方式（年、月、週）</legend><select name="grp">${Object.entries(GRP).map(([k, g]) => `<option value="${k}" ${k === (onStats ? { y: 'm', m: 'w', w: 'w' }[STV.mode] : 'm') ? 'selected' : ''}>${g[0]}分類</option>`).join('')}</select><p class="muted small">Excel 每一列會多一欄「期間」，並多一張「統計摘要」，每一期一列：筆數、勝率、損益。</p></fieldset>
+    <fieldset><legend>3. 分類方式（年、月、週）</legend><select name="grp">${Object.entries(GRP).map(([k, g]) => `<option value="${k}" ${k === (onStats ? { y: 'm', q: 'm', m: 'w', w: 'w' }[STV.mode] : 'm') ? 'selected' : ''}>${g[0]}分類</option>`).join('')}</select><p class="muted small">Excel 每一列會多一欄「期間」，並多一張「統計摘要」，每一期一列：筆數、勝率、損益。</p></fieldset>
     <fieldset><legend>4. 內容</legend><label class="opt"><input type="checkbox" name="txt"> 包含筆記內文（重點、心得、檢討等文字，檔案會比較大）</label></fieldset>
     <fieldset><legend>5. 格式</legend><label class="opt"><input type="radio" name="fmt" value="xlsx" checked> Excel 表格（.xlsx，可以用 Excel、Google 試算表打開）</label><label class="opt"><input type="radio" name="fmt" value="json"> 備份檔（.json，含圖片和附件，可以用「還原備份」匯回來）</label></fieldset>
     <p class="excnt" aria-live="polite"></p></div>`;

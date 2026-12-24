@@ -203,7 +203,7 @@ document.addEventListener('change', async e => {
   }
   if (d.path === 'f.status') { setStatus(t.value); return dirty(); }
   if (d.path === 'f.no') { const same = live('ticket').find(x => x.id !== V.rec.id && x.f.no === t.value.trim()); if (same) toast(`編號 ${t.value} 已經用在「${titleOf(same)}」`, 'bad'); }
-  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; if (d.path === 'f.result') keepExitDate(); redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
+  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; if (d.path === 'f.result') { keepExitDate(); setStatus(ST_DONE); } redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
   if (d.cols) { V.rec.cols[d.cols.split('.')[1]] = +t.value; drawGroup(d.cols); return dirty(); }
   if (d.todo === 'done') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).done = t.checked; redraw('todos', todosHTML()); return dirty(); }
 });

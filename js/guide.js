@@ -77,12 +77,12 @@ const GUIDES = {
     gStep(4, '篩選、打開', gC(gR(`${gIn('商品 ▾', 1)}${gIn('結果 ▾')}${gN(1)}`) + gR(`<span class="gx-s" style="flex:1"><b>USDJPY</b> 做空</span>${gN(2)}`)),
       `<p>可以用商品、結果篩選${gN(1)}；點商品名稱${gN(2)}打開那張單。</p>`),
     grpStep(5, '交易單'),
-    gStep(6, '🏆 看勝率與盈虧比', gC(gR(`${gK('50%', '本月', 'ok')}${gK('67%', '本季', 'ok')}${gK('75%', '今年', 'ok')}${gN(1)}`) + gR(`<b class="gx-s">📊 統計分析：看以前的月、季、年</b>${gN(2)}`) + gR(`${gIn('2025 年 ▾', 1)}${gN(3)}`)),
-      `<p>開單紀錄最上面有<b>本月、本季、今年</b>的勝率${gN(1)}、幾勝幾敗和盈虧比。</p><p>要看以前的，點「統計分析」${gN(2)}展開，選年份${gN(3)}，會列出那一年的全年、每一季和每個月。</p><p>勝率＝止盈 ÷（止盈＋止損）。保本、手動出場、還沒填結果的單不算；看出場日期分月份，沒填出場日期就看進場日期。</p><p><b>盈虧比</b>是那段期間每張單「實際盈虧比（R）」的<b>平均</b>，虧損的單算負數；<b>合計</b>是全部加起來（例：+2R、+1R、−1R → 平均 +0.67 R、合計 +2 R）。要填了進場價、停損價、出場價才算得出來。</p><p>「—」代表那段期間沒有可以算的單。</p>`)
+    gStep(6, '🏆 看勝率與盈虧比', gC(gR(`${gK('50%', '本月', 'ok')}${gK('67%', '本季', 'ok')}${gK('75%', '今年', 'ok')}${gN(1)}`) + gR(`<b class="gx-s">📅 看以前的月、季、年</b>${gN(2)}`) + gR(`${gIn('2025 年 ▾', 1)}${gN(3)}`)),
+      `<p>開單紀錄最上面有<b>本月、本季、今年</b>的勝率${gN(1)}、幾勝幾敗和盈虧比。</p><p>要看以前的，點「看以前的月、季、年」${gN(2)}展開，選年份${gN(3)}，會列出那一年的全年、每一季和每個月。</p><p>勝率＝止盈 ÷（止盈＋止損）。保本、手動出場、還沒填結果的單不算；看出場日期分月份，沒填出場日期就看進場日期。</p><p><b>盈虧比</b>是那段期間每張單「實際盈虧比（R）」的<b>平均</b>，虧損的單算負數；<b>合計</b>是全部加起來（例：+2R、+1R、−1R → 平均 +0.67 R、合計 +2 R）。要填了進場價、停損價、出場價才算得出來。</p><p>「—」代表那段期間沒有可以算的單。</p>`)
   ] },
   stats: { t: '統計分析使用說明', note: ['統計只供複習自己的紀錄，不是買賣建議。'], steps: () => [
     gStep(1, '選期間', gC(gR(`${gN(1)}<span class="gx-seg"><i>年度</i><i class="on">每月</i><i>每週</i></span>`) + gR(`${gN(2)}${gB('◀')}${gIn('2026 年 ▾')}${gIn('12 月 ▾')}${gB('▶')}`) + gR(`${gB('今天這一期', { n: 3 })}`)),
-      `<p>先選「年度／每月／每週」${gN(1)}，再選年份、月份或第幾週${gN(2)}，下面的數字、圖表和清單都會跟著換。</p><p>按 <b>◀ ▶</b> 跳上一期／下一期（例：1 月按 ◀ 會到去年 12 月）。按「今天這一期」${gN(3)}回到今天所在的那一期。</p><p class="muted small">每筆依它的直播日期、上課日期、交易單的進場日期分到各期；沒填日期的不會算進來。</p>`),
+      `<p>先選「年度／每季／每月／每週」${gN(1)}，再選年份、月份或第幾週${gN(2)}，下面的數字、圖表和清單都會跟著換。</p><p>按 <b>◀ ▶</b> 跳上一期／下一期（例：1 月按 ◀ 會到去年 12 月）。按「今天這一期」${gN(3)}回到今天所在的那一期。</p><p class="muted small">每筆依它的直播日期、上課日期、交易單的進場日期分到各期；沒填日期的不會算進來。</p>`),
     gStep(2, '看數字卡、點開', gC(gR(`${gK(3, '直播筆記')}${gK(5, '交易單')}${gN(1)}`) + gR(`${gK('60%', '勝率', 'ok')}<span class="gx-k">+250<small>損益合計<br><b style="color:#1b8a4a">▲ +20%</b></small></span>${gN(2)}`)),
       `<p>數字卡${gN(1)}點一下會列出是哪幾筆，再點標題就打開。</p><p>卡片上的 <b>▲▼</b>${gN(2)} 是比上一期（去年／上月／上週）；這一期還沒過完時，上一期只算到同一天，不會拿半個月比整個月。</p><p><b style="color:#1b8a4a">綠色＝變好</b>（勝率、損益、筆記變多），<b style="color:#c8372d">紅色＝變差</b>；交易單數量只看多少，用灰色。</p><p class="muted small">勝率只算止盈和止損；損益合計只算已出場、有填「損益金額」的單；平均實際盈虧比要有出場價。</p>`),
     gStep(3, '交易結果、依商品、依進場依據', gC(gR(`<span class="gx-donut" style="width:56px;height:56px;flex:none"></span><span class="gx-s">止盈 3　止損 2　保本 1</span>${gN(1)}`)) + gC(gR(`<span class="gx-s" style="width:60px">EURUSD</span><span class="gx-bar" style="width:70%"></span>${gN(2)}`) + gR(`<span class="gx-s" style="width:60px">CISD</span><span class="gx-bar" style="width:45%"></span>`)),
@@ -176,4 +176,4 @@ document.addEventListener('toggle', e => { const k = e.target.dataset?.guide; if
 Object.assign(ACT, { openGuide() { const d = $('details.gdet'); if (!d) return; d.open = true; $('#guideCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 /* 使用說明頁：注意事項＋全部說明 */
 const helpPage = () => `<section class="panel"><h2>注意事項</h2><ul class="nlist">${NOTES().map(x => `<li>${x}</li>`).join('')}</ul></section>`
-  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');
+  + ['home', 'list_live', 'rec_live', 'list_class', 'rec_class', 'list_ticket', 'rec_ticket', 'stats', 'data', 'settings', 'trash', 'search'].map(k => guideBox(k).replace(' id="guideCard"', '')).join('');
