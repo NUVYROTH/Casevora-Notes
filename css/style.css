@@ -427,3 +427,6 @@ main{padding-bottom:110px}
 :is(.rich,.reader) span:is([style*="font-size: 1.7em"],[style*="font-size:1.7em"]){font-size:1.214em!important}
 /* 圖片說明點進去時只顯示淡淡的虛線，看起來不像另一個框 */
 .rich figcaption:focus,.rich figcaption:focus-visible{outline:1px dashed var(--soft);outline-offset:0}
+/* 畫面縮放按鈕 */
+.zoombox{display:inline-flex;gap:2px}.zoombox .btn{padding-inline:10px;min-width:0}.zoombox .zv{min-width:58px;font-variant-numeric:tabular-nums}
+@media print{.reader-doc h2.pgbreak{break-before:page}}

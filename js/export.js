@@ -20,7 +20,7 @@ function docHTML(r) {
       else if (v) meta.push(`<tr><th>${esc(f.label)}</th><td>${f.type === 'date' ? showDate(v) : f.type === 'url' && webURL(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : nl2br(v)}</td></tr>`);
     }
     if (s.id === 'd' && r.rounds.length) body.push(`<h3>先前各輪改善</h3>` + r.rounds.map(roundHTML).join(''));
-    if (meta.length || body.length) out.push(`<h2>${esc(s.title === '逐字稿與 AI 整理' ? '逐字稿' : s.title)}</h2>`, meta.length ? `<table class="meta"><tbody>${meta.join('')}</tbody></table>` : '', ...body);
+    if (meta.length || body.length) out.push(`<h2${r.type === 'class' && s.id === 'content' ? ' class="pgbreak"' : ''}>${esc(s.title === '逐字稿與 AI 整理' ? '逐字稿' : s.title)}</h2>`, meta.length ? `<table class="meta"><tbody>${meta.join('')}</tbody></table>` : '', ...body);
   }
   return `<article class="reader-doc">${out.join('')}</article>`;
 }

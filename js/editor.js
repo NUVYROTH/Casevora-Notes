@@ -153,6 +153,11 @@ function restore() {
 }
 const caretEl = () => { const n = getSelection().anchorNode; return n && (n.nodeType === 1 ? n : n.parentElement); };
 /* 將區塊插在游標所在段落的後面 */
+/* 放進圖片後，游標放到最後一張圖下面那一行（清單裡的照原本的做法） */
+function caretUnder(nodes, ed) {
+  const f = (nodes || []).filter(n => n.isConnected && n.nodeType === 1 && (n.nodeName === 'FIGURE' || n.classList.contains('figrow'))).pop();
+  if (!f || f.closest('li') || !ed?.isConnected) return; leaveFig(f.closest('.figrow') || f, ed, false);
+}
 function insertBlock(html, ed = CUR, ref) {
   let top = ref;
   if (!top) { let n = getSelection().anchorNode; if (n && ed.contains(n) && n !== ed) { while (n.parentNode !== ed) n = n.parentNode; top = n; } }
@@ -174,7 +179,7 @@ const caretIn = el => { const r = document.createRange(); r.selectNodeContents(e
 async function insertImages(files, ed = CUR, ref) {
   const done = await storeFiles(files, true); if (!done.length) return;
   if (!ed || !ed.isConnected) return;
-  insertBlock(done.map(figHTML).join(''), ed, ref); toast(`已插入 ${done.length} 張圖片`);
+  caretUnder(insertBlock(done.map(figHTML).join(''), ed, ref), ed); toast(`已插入 ${done.length} 張圖片`);
 }
 /* 瀏覽器會把清單包在段落裡，這裡拆開並把游標放回原位 */
 function listCmd(cmd) {
@@ -484,7 +489,7 @@ document.addEventListener('click', async e => {
 });
 async function pasteCutFig(ed) {
   const h = CUT_FIG; CUT_FIG = ''; cutKeep(''); cutBar(); navigator.clipboard?.writeText('').catch(() => {});
-  await insertBlock(h, ed); toast('已貼上圖片');
+  caretUnder(await insertBlock(h, ed), ed); toast('已貼上圖片');
 }
 document.addEventListener('keydown', e => {
   if (!FIG || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'x' || e.target.closest?.('figcaption,input,textarea')) return;

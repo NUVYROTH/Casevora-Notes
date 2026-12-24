@@ -98,6 +98,7 @@ async function recBlocks(r) {
     for (const c of el.children) {
       const tg = c.tagName;
       if (isRow(c)) row(c);
+      else if (/^H[1-6]$/.test(tg) && c.classList.contains('pgbreak') && out.length) { out.push({ t: 'pb' }); push('h2', c); }
       else if (/^H[1-6]$/.test(tg)) push(tg === 'H1' ? 'h1' : tg === 'H2' ? 'h2' : 'h3', c);
       else if (tg === 'P' || tg === 'BLOCKQUOTE' || tg === 'PRE') { push('p', c); $$('img', c).forEach(i => img(i)); }
       else if (tg === 'UL' || tg === 'OL') {
@@ -142,6 +143,7 @@ async function buildDocx(recs) {
     if (i) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     for (const k of blocks) {
       if (k.t === 'h1') { body.push(para(k.runs.map(x => run(x.t, { b: true, sz: 44 })).join(''), '<w:keepNext/>')); if (k.sub) body.push(para(run(k.sub, { sz: 20, color: '666666' }))); }
+      else if (k.t === 'pb') body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
       else if (k.t === 'h2' && k.rich) body.push(para(rr(k.runs, { sz: 34 }), '<w:keepNext/>' + jc(k)));
       else if (k.t === 'h2') body.push(para(run(k.runs.map(x => x.t).join('').trim(), { b: true, sz: 38, color: 'B4463C' }), '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="E8B4AE"/></w:pBdr>'));
       else if (k.t === 'h3') body.push(para(rr(k.runs, { sz: 34 }), '<w:keepNext/>' + jc(k)));
@@ -262,6 +264,7 @@ async function buildPdf(recs) {
       else if (k.t === 'h3') { C.h3 = short(kt); C.item = ''; }
       else if (k.t === 'li') C.item = short((k.mark === '•' ? '' : k.mark + ' ') + kt);
       else if (k.t === 'p') C.item = short(kt);
+      if (k.t === 'pb') { C.h2 = C.h3 = C.item = ''; newPage('fresh'); continue; }
       if (k.t === 'h1') { text(k.runs.map(r => ({ t: r.t, b: true })), { sz: 22, lh: 1.4, gap: 2 }); if (k.sub) text([{ t: k.sub }], { sz: 9.5, color: T.muted, gap: 10 }); }
       else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { gap: 4, al: k.al }); }
       else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 19, lh: 1.4, color: mc, gap: 2 }); x.fillStyle = mc; x.fillRect(MX, y, CW, 1.5 * S); y += 8 * S; }

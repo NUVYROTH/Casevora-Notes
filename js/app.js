@@ -1,7 +1,17 @@
 /* 啟動、選單與頁面切換 */
 'use strict';
 const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄'], ['stats', '📊', '統計分析']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
-const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
+const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; applyZoom(); };
+/* 整個畫面縮小／放大（只記在這台裝置） */
+const ZOOMS = [60, 70, 80, 90, 100, 110, 125];
+const zoomNow = () => { let z = 100; try { z = +localStorage.getItem('casevora-zoom') || 100; } catch (e) { z = window.__zoom || 100; } return ZOOMS.includes(z) ? z : 100; };
+function applyZoom(z = zoomNow()) { document.documentElement.style.zoom = z === 100 ? '' : String(z / 100); $$('.zv').forEach(b => { b.textContent = z + '%'; }); }
+function setZoom(d) {
+  const i = ZOOMS.indexOf(zoomNow()), z = d === 0 ? 100 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))];
+  try { localStorage.setItem('casevora-zoom', String(z)); } catch (e) { window.__zoom = z; }
+  applyZoom(z); toast(`畫面 ${z}%`);
+}
+ACT.zoomOut = () => setZoom(-1); ACT.zoomIn = () => setZoom(1); ACT.zoomReset = () => setZoom(0);
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} title="${t}"><span aria-hidden="true">${i}</span><b>${t}</b></a>`;
   if (!$('#qfab')) document.body.insertAdjacentHTML('beforeend', '<button type="button" id="qfab" data-act="quickTicket" aria-label="快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button>');
