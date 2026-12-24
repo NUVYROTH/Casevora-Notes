@@ -4,13 +4,13 @@ const PICK = new Set();
 /* 年份選項：紀錄裡出現過的年份，加上今年和明年 */
 function yearList(recs = live()) { const y = new Date().getFullYear(); return [...new Set([y + 1, y, ...recs.map(r => +dateOf(r).slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a).map(String); }
 const pickBar = (m = '') => { const ys = yearList(m ? live(m) : live()), cy = String(new Date().getFullYear());
-  return `<div class="pickbar" role="group" aria-label="勾選匯出" data-pm="${m}"><div class="pkrow"><button type="button" class="btn sm" data-act="pickAll">全部選</button><button type="button" class="btn sm" data-act="pickNone">全不選</button><span class="pkym"><select data-pky aria-label="勾選年份">${ys.map(y => `<option value="${y}" ${y === cy ? 'selected' : ''}>${y} 年</option>`).join('')}</select><select data-pkm aria-label="勾選月份"><option value="">全年（全部月份）</option>${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1} 月</option>`).join('')}</select><button type="button" class="btn sm" data-act="pickYM">勾選這段</button></span><span class="pkn" aria-live="polite">${pickText()}</span></div><div class="pkbtns"><button type="button" class="btn" data-act="pickExp" data-fmt="docx" ${PICK.size ? '' : 'disabled'}>📄 匯出 Word</button><button type="button" class="btn" data-act="pickExp" data-fmt="pdf" ${PICK.size ? '' : 'disabled'}>📕 匯出 PDF</button><button type="button" class="link" data-act="pickExp" data-fmt="more" ${PICK.size ? '' : 'disabled'}>Excel／備份檔</button></div></div>`; };
+  return `<div class="pickbar" role="group" aria-label="勾選匯出" data-pm="${m}"><div class="pkrow"><button type="button" class="btn sm" data-act="pickAll">全部選</button><button type="button" class="btn sm" data-act="pickNone">全不選</button><span class="pkym"><select data-pky aria-label="勾選年份">${ys.map(y => `<option value="${y}" ${y === cy ? 'selected' : ''}>${y} 年</option>`).join('')}</select><select data-pkm aria-label="勾選月份"><option value="">全年（全部月份）</option>${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1} 月</option>`).join('')}</select><button type="button" class="btn sm" data-act="pickYM">勾選這段</button></span><span class="pkn" aria-live="polite">${pickText()}</span></div><div class="pkbtns"><button type="button" class="btn" data-act="pickExp" data-fmt="docx" ${PICK.size ? '' : 'disabled'}>📄 匯出 Word</button><button type="button" class="btn" data-act="pickExp" data-fmt="pdf" ${PICK.size ? '' : 'disabled'}>📕 匯出 PDF</button><button type="button" class="link" data-act="pickExp" data-fmt="more" ${PICK.size ? '' : 'disabled'}>Excel／備份檔</button><button type="button" class="btn danger" data-act="pickDel" ${PICK.size ? '' : 'disabled'}>🗑️ 刪除勾選的</button></div></div>`; };
 function pickText() { for (const id of PICK) { const r = REC.get(id); if (!r || r.deletedAt) PICK.delete(id); } return PICK.size ? `已勾選 <b>${PICK.size}</b> 筆` : '還沒勾選'; }
 const pickBox = r => `<label class="pk" title="勾選後可以匯出"><input type="checkbox" data-pick="${r.id}" ${PICK.has(r.id) ? 'checked' : ''} aria-label="勾選 ${esc(titleOf(r))}"></label>`;
 function pickRefresh() {
   $$('[data-pick]').forEach(b => { b.checked = PICK.has(b.dataset.pick); b.closest('.row')?.classList.toggle('picked', b.checked); });
   const bar = $('.pickbar'); if (!bar) return;
-  bar.querySelector('.pkn').innerHTML = pickText(); $$('[data-act="pickExp"]', bar).forEach(b => b.disabled = !PICK.size);
+  bar.querySelector('.pkn').innerHTML = pickText(); $$('[data-act="pickExp"],[data-act="pickDel"]', bar).forEach(b => b.disabled = !PICK.size);
 }
 document.addEventListener('change', e => {
   const t = e.target;
@@ -25,6 +25,12 @@ Object.assign(ACT, {
     const L = (m ? live(m) : live()).filter(r => { const d = dateOf(r); return d.slice(0, 4) === y && (!mo || d.slice(5, 7) === mo); });
     PICK.clear(); L.forEach(r => PICK.add(r.id)); pickRefresh();
     toast(L.length ? `已勾選 ${y} 年${mo ? +mo + ' 月' : '全部月份'}的 ${L.length} 筆，可以按「匯出 Word」或「匯出 PDF」` : `${y} 年${mo ? +mo + ' 月' : ''}沒有紀錄`, L.length ? '' : 'bad');
+  },
+  async pickDel() {
+    const L = pickedRecs(); if (!L.length) return toast('先勾選要刪除的紀錄', 'bad');
+    if (!await confirmDlg(`把勾選的 ${L.length} 筆移到回收桶？`, '移到回收桶後，還可以到「回收桶」還原。', `移到回收桶（${L.length} 筆）`)) return;
+    const now = Date.now(); for (const r of L) await saveRecord({ ...r, deletedAt: now });
+    PICK.clear(); toast(`已把 ${L.length} 筆移到回收桶`); route();
   },
   async pickExp(b) {
     const L = pickedRecs(); if (!L.length) return toast('先勾選要匯出的紀錄', 'bad');

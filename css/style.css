@@ -398,3 +398,11 @@ li>.figrow{margin-block:.5em .6em}
 output.calc,.qpl{white-space:pre-line}
 .levq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .levq button{min-height:40px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-weight:700}
+
+/* 快速開單：每一頁右下角都有，顏色要明顯 */
+#qfab{position:fixed;right:18px;bottom:56px;z-index:85;display:flex;gap:6px;align-items:center;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(135deg,#ff8a00,#ff3d6e);color:#fff;font:inherit;font-size:1rem;font-weight:800;letter-spacing:.5px;box-shadow:0 6px 18px rgba(255,61,110,.45);cursor:pointer}
+#qfab span{font-size:1.2rem;line-height:1}#qfab:hover{filter:brightness(1.08)}#qfab:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
+main{padding-bottom:110px}
+#side nav .n-quick{background:linear-gradient(135deg,#ff8a00,#ff3d6e)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 4px 12px rgba(255,61,110,.3)}
+@media(max-width:820px){#qfab{right:12px;bottom:46px;padding:14px 20px;font-size:1.05rem}}
+@media print{#qfab{display:none!important}}

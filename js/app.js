@@ -1,9 +1,10 @@
 /* 啟動、選單與頁面切換 */
 'use strict';
-const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['stats', '📊', '統計分析'], ['help', '❓', '使用說明']];
+const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄'], ['stats', '📊', '統計分析']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
 const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; };
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} title="${t}"><span aria-hidden="true">${i}</span><b>${t}</b></a>`;
+  if (!$('#qfab')) document.body.insertAdjacentHTML('beforeend', '<button type="button" id="qfab" data-act="quickTicket" aria-label="快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button>');
   $('#side').innerHTML = `<a class="sbrand" href="#/home" title="Casevora-Notes 首頁"><img data-pet src="${petSrc()}" alt="" width="56" height="56"><span><b>Casevora-Notes</b><small>外匯交易學習筆記</small></span></a><button type="button" class="sidetog" data-act="toggleSide" aria-label="收起或展開選單" title="收起／展開選單"><span aria-hidden="true">☰</span><b>收起選單</b></button><nav>${NAV.map(a).join('')}<button type="button" class="n-quick" data-act="quickTicket" title="⚡ 快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button></nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
   $('#pills').innerHTML = [...NAV, ...NAV2].filter(x => x[0] !== 'help').map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`).join('');
   $('#pills .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
