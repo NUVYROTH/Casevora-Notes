@@ -66,7 +66,7 @@ function rrOf(f, k) {
   return (short ? e - x : x - e) / risk;
 }
 const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; };
-/* 加上槓桿後賺賠本金幾 %、幾 U：價格變動 % × 倍數（沒填倍數當 1 倍），扣掉開倉和平倉手續費（BingX 合約一般會員：吃單 0.05%、掛單 0.02%，空著用 0.05），最多賠光本金。資金費率會一直變，不算 */
+/* 加上槓桿後賺賠本金幾 %、幾 U：價格變動 % × 倍數（沒填倍數當 1 倍），扣掉開倉和平倉手續費（BingX 合約一般會員：市價 0.05%、限價 0.02%，空著用 0.05），最多賠光本金。資金費率會一直變，不算 */
 function plOf(f, price) {
   const e = num(f.entry), x = num(price), s = num(f.stop); if (!(e > 0 && x > 0)) return null;
   const short = f.side === '做空' || (f.side !== '做多' && s > e), lev = num(f.lev) > 0 ? num(f.lev) : 1, m = num(f.margin);
