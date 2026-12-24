@@ -5,7 +5,7 @@ const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; ap
 /* 整個畫面縮小／放大（只記在這台裝置） */
 const ZOOMS = [60, 70, 80, 90, 100, 110, 125];
 const zoomNow = () => { let z = 100; try { z = +localStorage.getItem('casevora-zoom') || 100; } catch (e) { z = window.__zoom || 100; } return ZOOMS.includes(z) ? z : 100; };
-function applyZoom(z = zoomNow()) { document.documentElement.style.zoom = z === 100 ? '' : String(z / 100); $$('.zv').forEach(b => { b.textContent = z + '%'; }); }
+function applyZoom(z = zoomNow()) { const h = document.documentElement; h.style.zoom = z === 100 ? '' : String(z / 100); h.style.setProperty('--zm', String(z / 100)); h.classList.toggle('zoomed', z !== 100); $$('.zv').forEach(b => { b.textContent = z + '%'; }); }
 function setZoom(d) {
   const i = ZOOMS.indexOf(zoomNow()), z = d === 0 ? 100 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))];
   try { localStorage.setItem('casevora-zoom', String(z)); } catch (e) { window.__zoom = z; }

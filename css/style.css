@@ -430,3 +430,9 @@ main{padding-bottom:110px}
 /* 畫面縮放按鈕 */
 .zoombox{display:inline-flex;gap:2px}.zoombox .btn{padding-inline:10px;min-width:0}.zoombox .zv{min-width:58px;font-variant-numeric:tabular-nums}
 @media print{.reader-doc h2.pgbreak{break-before:page}}
+/* 畫面縮放時，填滿整個視窗高度的區塊照比例補回來，左邊選單才會到底 */
+html.zoomed #app{min-height:calc(100vh / var(--zm,1))}
+html.zoomed #side{height:calc(100vh / var(--zm,1));height:calc(100dvh / var(--zm,1))}
+html.zoomed #info{max-height:calc(100vh / var(--zm,1) - 255px)}
+html.zoomed .dlg{width:min(460px,calc(100vw / var(--zm,1) - 28px));max-height:calc(100dvh / var(--zm,1) - 28px)}
+html.zoomed .lbx{width:calc(100vw / var(--zm,1));height:calc(100dvh / var(--zm,1))}
