@@ -70,9 +70,10 @@ const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >
 function plOf(f, price) {
   const e = num(f.entry), x = num(price), s = num(f.stop); if (!(e > 0 && x > 0)) return null;
   const short = f.side === '做空' || (f.side !== '做多' && s > e), lev = num(f.lev) > 0 ? num(f.lev) : 1, m = num(f.margin);
-  const rate = String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : .05, cost = rate * lev * (1 + x / e); // 占本金 %
-  const raw = (short ? e - x : x - e) / e * lev * 100 - cost, pct = Math.max(-100, raw);
-  return { pct, rate, u: m > 0 ? m * pct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
+  const rate = String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : .05, keep = 1 / (1 + rate * lev / 100); // 開倉手續費從本金扣，剩下的才是保證金（例：5 U、100 倍 → 4.76 U）
+  const cost = rate * lev * (1 + x / e) * keep; // 開倉＋平倉手續費占本金 %
+  const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = Math.max(-100, raw);
+  return { pct, rate, net: m > 0 ? m * keep : null, u: m > 0 ? m * pct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
 }
 function plLine(p) {
   if (!p) return '';
@@ -81,7 +82,11 @@ function plLine(p) {
 }
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
-  if (k === 'plannedPL') return hasPL(f) ? [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => { const t = plLine(plOf(f, p)); return t && `${l}：${t}`; }).filter(Boolean).join('　／　') : '';
+  if (k === 'plannedPL') {
+    if (!hasPL(f)) return '';
+    const L = [['停損', f.stop], ['止盈', f.target]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]), net = L[0]?.[1].net;
+    return (net ? [`實際保證金 ${net.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U`] : []).concat(L.map(([l, p]) => `${l}：${plLine(p)}`)).join('　／　');
+  }
   if (k === 'realPL') return hasPL(f) ? plLine(plOf(f, f.exit)) : '';
   return rrText(f, k);
 }
