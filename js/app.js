@@ -4,11 +4,13 @@ const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['cla
 const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; applyZoom(); };
 /* 整個畫面縮小／放大（只記在這台裝置） */
 const ZOOMS = [60, 70, 80, 90, 100, 110, 125];
-const zoomNow = () => { let z = 100; try { z = +localStorage.getItem('casevora-zoom') || 100; } catch (e) { z = window.__zoom || 100; } return ZOOMS.includes(z) ? z : 100; };
+/* 筆記頁和其他頁面分開記：筆記裡縮小，首頁不會跟著變小 */
+const zoomKey = () => /^#\/(live|class|ticket)\/[^?]/.test(location.hash) ? 'casevora-zoom' : 'casevora-zoom-page';
+const zoomNow = () => { let z = 100; try { z = +localStorage.getItem(zoomKey()) || 100; } catch (e) { z = window[zoomKey()] || 100; } return ZOOMS.includes(z) ? z : 100; };
 function applyZoom(z = zoomNow()) { const h = document.documentElement; h.style.zoom = z === 100 ? '' : String(z / 100); h.style.setProperty('--zm', String(z / 100)); h.classList.toggle('zoomed', z !== 100); $$('.zv').forEach(b => { b.textContent = z + '%'; }); }
 function setZoom(d) {
   const i = ZOOMS.indexOf(zoomNow()), z = d === 0 ? 100 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + d))];
-  try { localStorage.setItem('casevora-zoom', String(z)); } catch (e) { window.__zoom = z; }
+  try { localStorage.setItem(zoomKey(), String(z)); } catch (e) { window[zoomKey()] = z; }
   applyZoom(z); toast(`畫面 ${z}%`);
 }
 ACT.zoomOut = () => setZoom(-1); ACT.zoomIn = () => setZoom(1); ACT.zoomReset = () => setZoom(0);
@@ -31,7 +33,7 @@ async function route() {
   if (V?.dirty && !await confirmDlg('這筆紀錄還沒有存到', '現在離開會失去最近的修改。', '仍要離開')) { history.replaceState(null, '', shown); return; }
   V = null; selectFig(null); freeURLs(); document.body.classList.remove('side');
   const [p, id] = (location.hash.slice(2) || 'home').split('?')[0].split('/'), prm = new URLSearchParams(location.hash.split('?')[1] || '');
-  shown = location.hash || '#/home'; drawNav(p); const M = $('#main');
+  shown = location.hash || '#/home'; applyZoom(); drawNav(p); const M = $('#main');
   if (isType(p) && id) openRecord(p, id);
   else { const h = isType(p) ? PAGES.list(p, prm) : await (Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? PAGES[p] : PAGES.home)(p, prm); if (my !== turn) return; M.innerHTML = h + (p === 'help' ? '' : guideBox(isType(p) ? 'list_' + p : Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? p : 'home')); window.scrollTo(0, 0); }
   if (p !== 'search') $('#q').value = ''; else $('#q').value = prm.get('q') || '';

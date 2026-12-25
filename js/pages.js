@@ -25,7 +25,8 @@ document.addEventListener('change', e => { if (!e.target.matches('[data-winy]'))
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
-const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
+const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}${zoomBox()}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
+const zoomBox = () => `<span class="zoombox" role="group" aria-label="整個畫面縮小或放大"><button type="button" class="btn" data-act="zoomOut" aria-label="畫面縮小" title="畫面縮小">－</button><button type="button" class="btn zv" data-act="zoomReset" title="回到 100%">${zoomNow()}%</button><button type="button" class="btn" data-act="zoomIn" aria-label="畫面放大" title="畫面放大">＋</button></span>`;
 const newBtn = m => `<a class="btn pri m-${m}" href="#/${m}/new">＋ 新增${MODULES[m].unit}</a>`;
 function backupNote() {
   if (!REC.size) return ''; const d = CFG.lastBackup ? Math.floor((Date.now() - CFG.lastBackup) / 864e5) : -1;
