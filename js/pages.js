@@ -8,18 +8,20 @@ function winOf(y, from = 1, to = 12) {
   const L = live('ticket').filter(r => { const d = winDate(r), m = +d.slice(5, 7); return +d.slice(0, 4) === y && m >= from && m <= to; });
   const win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
   const R = L.map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
-  return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', avg: rTxt(sum / R.length), sum: rTxt(sum) };
+  const P = L.filter(r => r.f.result || r.f.status === ST_DONE).map(pnlOf).filter(v => v !== null), u = Math.round(P.reduce((a, v) => a + v, 0) * 100) / 100;
+  const uTxt = P.length ? `${u > 0 ? '賺 +' : u < 0 ? '虧 −' : ''}${Math.abs(u).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U` : '—';
+  return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', avg: rTxt(sum / R.length), sum: rTxt(sum), u: uTxt, uc: !P.length ? '' : u > 0 ? 'pos' : u < 0 ? 'neg' : '' };
 }
 function winPanel() {
   const t = ymd(), now = +t.slice(0, 4), m = +t.slice(5, 7), q = Math.ceil(m / 3), y = WIN_Y || now;
   const years = [...new Set([now, y, ...live('ticket').map(r => +winDate(r).slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
-  const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small><em>盈虧比 <b>${w.avg}</b></em><small>合計 ${w.sum}</small></div>`;
-  const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win}勝${w.lose}敗</td><td><b>${w.avg}</b></td><td>${w.sum}</td></tr>`;
-  const table = (title, rows) => `<table><caption>${title}</caption><thead><tr><th>期間</th><th>勝率</th><th>勝敗</th><th>盈虧比</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const card = (name, w) => `<div><span>${name}</span><strong>${w.rate}</strong><small>${w.win} 勝 ${w.lose} 敗</small><b class="wu ${w.uc}">${w.u}</b><em>盈虧比 <b>${w.avg}</b></em><small>合計 ${w.sum}</small></div>`;
+  const row = (name, w, c = '') => `<tr class="${c}"><th scope="row">${name}</th><td><b>${w.rate}</b></td><td>${w.win}勝${w.lose}敗</td><td class="${w.uc}"><b>${w.u}</b></td><td><b>${w.avg}</b></td><td>${w.sum}</td></tr>`;
+  const table = (title, rows) => `<table><caption>${title}</caption><thead><tr><th>期間</th><th>勝率</th><th>勝敗</th><th>賺多少 U</th><th>盈虧比</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table>`;
   return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2>
   <details ${WIN_OPEN ? 'open' : ''}><summary>📅 看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
   ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details>
-  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">勝率只算「止盈」「止損」。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
+  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">賺多少 U 是這段期間已出場的單加起來（有填損益金額用損益金額，沒填就用本金和槓桿算）。勝率只算「止盈」「止損」。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
 }
 document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
@@ -108,7 +110,7 @@ function rowsHTML(m) {
 }
 function rowHTML(r, q) {
   const M = MODULES[r.type], bits = [showDate(r.f[M.dateKey]), r.f.cat, ...M.metaKeys.map(k => r.f[k])].filter(Boolean);
-  return `<li class="row${PICK.has(r.id) ? ' picked' : ''}">${pickBox(r)}<a href="#/${r.type}/${r.id}"><span class="t">${r.type === 'ticket' ? `<span class="no">${hl(r.f.no, q)}</span>` : ''}${hl(titleOf(r), q)}</span><span class="bd">${badge(r)}</span><span class="meta">${bits.map(b => `<span>${hl(b, q)}</span>`).join('')}${r.type === 'ticket' && dueOf(r) ? `<span class="${isOverdue(r) ? 'late' : ''}">期限 ${showDate(dueOf(r))}</span>` : ''}</span>${q ? `<span class="snip">${snippet(r, q)}</span>` : ''}${r.tags.length ? `<span class="tags">${r.tags.map(t => `<span class="tag">${hl(t, q)}</span>`).join('')}</span>` : ''}</a><button class="link" data-act="rowDel" data-id="${r.id}" aria-label="刪除 ${esc(titleOf(r))}">刪除</button></li>`;
+  return `<li class="row${PICK.has(r.id) ? ' picked' : ''}">${pickBox(r)}<a href="#/${r.type}/${r.id}"><span class="t">${r.type === 'ticket' ? `<span class="no">${hl(r.f.no, q)}</span>` : ''}${hl(titleOf(r), q)}</span><span class="bd">${badge(r)}</span><span class="meta">${bits.map(b => `<span${r.type === 'ticket' && b === r.f.result && RES_CLS[b] ? ` class="rtag ${RES_CLS[b]}"` : ''}>${hl(b, q)}</span>`).join('')}${r.type === 'ticket' && dueOf(r) ? `<span class="${isOverdue(r) ? 'late' : ''}">期限 ${showDate(dueOf(r))}</span>` : ''}</span>${q ? `<span class="snip">${snippet(r, q)}</span>` : ''}${r.tags.length ? `<span class="tags">${r.tags.map(t => `<span class="tag">${hl(t, q)}</span>`).join('')}</span>` : ''}</a><button class="link" data-act="rowDel" data-id="${r.id}" aria-label="刪除 ${esc(titleOf(r))}">刪除</button></li>`;
 }
 function hl(s, q) { s = String(s || ''); const w = (q || '').trim().split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); if (!w.length) return esc(s); return s.split(new RegExp(`(${w.join('|')})`, 'gi')).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join(''); }
 function snippet(r, q) { const t = searchText(r).replace(/\n/g, '　'), i = t.toLowerCase().indexOf(q.trim().toLowerCase().split(/\s+/)[0]); const a = Math.max(0, i - 24); return (a ? '…' : '') + hl(t.slice(a, i + 70), q) + (t.length > i + 70 ? '…' : ''); }

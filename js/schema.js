@@ -5,6 +5,7 @@ const STATUS_CLS = { '計畫中': 's-todo', '持倉中': 's-doing', '已出場':
 const ST_DONE = STATUS[2];
 const TRACK_STAGES = ['進場', '加碼', '減碼', '移動停損', '部分止盈', '出場', '其他'];
 const RESULTS = ['止盈', '止損', '保本', '手動出場'];
+const RES_CLS = { 止盈: 'r-tp', 止損: 'r-sl', 保本: 'r-be', 手動出場: 'r-man' }; // 出場結果的底色
 const DEFAULT_CATS = {
   live: ['復盤＋今日規劃', 'SMC 教學', '交易心法', '其他'],
   class: ['SMC 基礎課程', '外匯課程', '直播課程', '其他'],

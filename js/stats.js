@@ -92,7 +92,7 @@ function pnlChart(B, vals, name = '損益', empty = '這段期間沒有填「損
   ${vals.map((v, i) => { const cx = L + i * bw; const lab = `<text x="${cx + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="${n > 8 ? 10 : 11}" fill="currentColor">${esc(B[i].l)}</text>`; if (!v) return lab; const h = Math.abs(v) * sc; return `<rect x="${cx + bw * .2}" width="${bw * .6}" y="${v > 0 ? y0 - h : y0}" height="${Math.max(1, h)}" rx="3" fill="${v > 0 ? '#1b8a4a' : '#c8372d'}"><title>${esc(B[i].l)} ${name}：${v > 0 ? '+' : ''}${stN(v)}</title></rect>${lab}`; }).join('')}</svg>`;
 }
 const typeIc = r => MODULES[r.type].icon;
-const recLi = r => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${typeIc(r)} ${esc(titleOf(r))}</span>${badge(r)}${r.type === 'ticket' && r.f.result ? `<span class="muted">${esc(r.f.result)}${pnlOf(r) !== null ? ' ' + (pnlOf(r) > 0 ? '+' : '') + stN(pnlOf(r)) : ''}</span>` : ''}<time>${showDate(dateOf(r)).slice(5)}</time></a></li>`;
+const recLi = r => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${typeIc(r)} ${esc(titleOf(r))}</span>${badge(r)}${r.type === 'ticket' && r.f.result ? `<span class="muted"><span class="rtag ${RES_CLS[r.f.result] || ''}">${esc(r.f.result)}</span>${pnlOf(r) !== null ? ' ' + (pnlOf(r) > 0 ? '+' : '') + stN(pnlOf(r)) : ''}</span>` : ''}<time>${showDate(dateOf(r)).slice(5)}</time></a></li>`;
 
 function periodBar() {
   const v = STV, yrs = [...new Set([...live().map(stDate).filter(Boolean).map(d => +d.slice(0, 4)), +ymd().slice(0, 4), v.y, +v.w.slice(0, 4)])].sort((a, b) => b - a);
