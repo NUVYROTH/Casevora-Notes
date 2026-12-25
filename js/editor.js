@@ -180,17 +180,29 @@ async function insertImages(files, ed = CUR, ref) {
   if (!ed || !ed.isConnected) return;
   caretUnder(insertBlock(done.map(figHTML).join(''), ed, ref), ed); toast(`已插入 ${done.length} 張圖片`);
 }
+/* 往上找同一段落的上一個編號清單；遇到大小標題、分隔線、整行螢光的幣種標題就停，那裡重新從 1 開始 */
+function prevList(ol) {
+  if (ol.parentElement.closest('ol,ul,table')) return null; // 清單裡的小清單自己從 1 開始
+  const titled = n => { const t = n.textContent.trim(); return t && $$('span[style*="background-color"]', n).map(x => x.textContent).join('').trim() === t; };
+  /* 瀏覽器常把清單再包一層，所以照整篇的前後順序找，不只看隔壁 */
+  const before = $$('ol,h2,h3,hr,p,div', CUR).filter(n => (n.compareDocumentPosition(ol) & Node.DOCUMENT_POSITION_FOLLOWING) && !n.contains(ol));
+  for (const n of before.reverse()) {
+    if (n.tagName === 'OL') { if (!n.parentElement.closest('ol,ul,table')) return n; }
+    else if (/^(H2|H3|HR)$/.test(n.tagName) || titled(n)) return null;
+  }
+  return null;
+}
 /* 瀏覽器會把清單包在段落裡，這裡拆開並把游標放回原位 */
 function listCmd(cmd) {
-  const s = getSelection(), one = s.isCollapsed, blk = () => caretEl()?.closest('li,p,h2,h3,td,th') || CUR;
+  const s = getSelection(), one = s.isCollapsed, blk = () => caretEl()?.closest('li,p,h2,h3,td,th,div') || CUR;
   const r = document.createRange(); r.selectNodeContents(blk()); if (one) r.setEnd(s.anchorNode, s.anchorOffset);
   let left = r.toString().length;
   document.execCommand(cmd);
   const n = s.anchorNode, o = s.anchorOffset, b = one && blk();
   $$('p>ul,p>ol', CUR).forEach(l => l.parentElement.replaceWith(...l.parentElement.childNodes));
-  // 圖片後面再開編號清單時，接續前一段的編號
-  const ol = caretEl()?.closest('ol'); let pv = ol?.previousElementSibling; while (pv?.tagName === 'FIGURE') pv = pv.previousElementSibling;
-  if (cmd === 'insertOrderedList' && pv?.tagName === 'OL' && ol.previousElementSibling !== pv && ol.children.length === 1) ol.start = pv.start + pv.children.length;
+  // 中間插了一般文字或圖片，再開編號清單時接續上一段的號碼
+  const ol = caretEl()?.closest('ol'), pv = ol && prevList(ol);
+  if (cmd === 'insertOrderedList' && pv && ol.children.length === 1) ol.start = pv.start + $$(':scope>li', pv).length;
   if (!one) return;
   if (left && b.isConnected) { // 依字數找回原來的游標位置
     const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t;
