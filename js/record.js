@@ -215,10 +215,18 @@ function renoTicket(r) {
 function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = parseYmd(i.value) || ymd(); }
 
 /* 槓桿倍數：左右滑 1～1000 倍（低倍數那段比較細），也可以自己打 */
-const LEV_QUICK = [50, 100, 150, 200, 250, 300, 500, 1000];
+const LEV_QUICK = [20, 50, 100, 150, 200, 250, 500, 1000];
+const defLev = () => String(num(CFG.defLev) >= 1 && num(CFG.defLev) <= 1000 ? CFG.defLev : '500'); // 自己設的預設倍數
 const levPos = v => num(v) >= 1 ? Math.round(Math.log(Math.min(1000, num(v))) / Math.log(1000) * 1000) : 0;
-const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍</span><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"><div class="levq" role="group" aria-label="快速選倍數">${LEV_QUICK.map(n => `<button type="button" data-lev="${n}">${n}</button>`).join('')}</div></div>`;
-document.addEventListener('click', e => {
+const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍<button type="button" class="btn levdef" title="新的交易單和快速開單都用這個倍數">設為預設</button></span><small class="levnow muted">目前預設 ${esc(defLev())} 倍</small><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"><div class="levq" role="group" aria-label="快速選倍數">${LEV_QUICK.map(n => `<button type="button" data-lev="${n}">${n}</button>`).join('')}</div></div>`;
+document.addEventListener('click', async e => {
+  const d = e.target.closest?.('.levdef');
+  if (d) {
+    const v = d.closest('.levbox').querySelector('.levnum input').value.trim(), n = num(v);
+    if (!(n >= 1 && n <= 1000)) return toast('先在上面填 1～1000 的倍數，再按「設為預設」', 'bad');
+    CFG.defLev = String(n); await saveCfg(); $$('.levnow').forEach(s => { s.textContent = `目前預設 ${CFG.defLev} 倍`; });
+    return toast(`之後新的交易單預設 ${CFG.defLev} 倍`);
+  }
   const b = e.target.closest?.('[data-lev]'); if (!b) return; const n = b.closest('.levbox').querySelector('.levnum input');
   n.value = b.dataset.lev; n.dispatchEvent(new Event('input', { bubbles: true }));
 });

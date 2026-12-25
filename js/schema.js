@@ -120,7 +120,7 @@ function newRecord(type) {
   const now = Date.now(), r = { id: uid('r'), type, rev: 0, createdAt: now, updatedAt: now, f: { [MODULES[type].dateKey]: ymd() }, tags: [], files: {}, cols: {} };
   if (type === 'live') { r.todos = []; r.trades = []; if (CFG.cats.live.includes(DEFAULT_CATS.live[0])) r.f.cat = DEFAULT_CATS.live[0]; }
   if (type === 'class') { r.chapters = [{ id: uid('c'), title: '', f: {} }]; r.f.time = '20:00'; r.f.place = 'VooV會議'; }
-  if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.lev = '500'; r.f.no = nextTicketNo(); if (CFG.cats.ticket.includes('日內')) r.f.cat = '日內'; }
+  if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.lev = typeof defLev === 'function' ? defLev() : '500'; r.f.no = nextTicketNo(); if (CFG.cats.ticket.includes('日內')) r.f.cat = '日內'; }
   return r;
 }
 function nextTicketNo(day = ymd(), self = '') {
