@@ -455,3 +455,14 @@ figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w
 .qprice>:has([name="margin"]){grid-column:1;grid-row:4}
 .qprice>:has([name="lev"]){grid-column:2;grid-row:1/5;align-self:start}
 }
+/* 圖上畫框、打字：視窗幾乎滿版 */
+.dlg.wide.markdlg,html.zoomed .dlg.wide.markdlg{width:calc(100vw / var(--zm,1) - 24px);max-width:none;height:calc(100dvh / var(--zm,1) - 24px);max-height:none;padding:16px}
+.markdlg form{display:flex;flex-direction:column;height:100%}
+.markdlg .dlg-b{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.markdlg .markbar{margin:0;gap:6px}.mksep{width:1px;height:22px;background:var(--line)}.mkz{min-width:46px;text-align:center}
+.markview{flex:1;min-height:200px;overflow:auto;display:flex;border:1px solid var(--line);border-radius:8px}
+.markview .crop.mark{flex:none;max-width:none;margin:auto}.markview .crop.mark img{width:100%;max-width:none;max-height:none}
+.crop.mark[data-tool=text]{cursor:text}.crop.mark[data-tool=move]{cursor:grab;touch-action:auto}
+.mktext{position:absolute;font-weight:700;line-height:1.2;white-space:pre;paint-order:stroke fill}
+.mkinput{position:absolute;z-index:2;line-height:1.2;font-weight:700;border:2px dashed var(--brand);border-radius:4px;padding:0 4px;width:14em;max-width:90%}
+.markdlg .mkn{margin:0;min-height:1.7em;flex:none}
