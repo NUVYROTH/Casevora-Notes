@@ -17,7 +17,7 @@ ACT.zoomOut = () => setZoom(-1); ACT.zoomIn = () => setZoom(1); ACT.zoomReset = 
 function drawNav(cur) {
   const a = ([k, i, t]) => `<a href="#/${k}" class="n-${k} ${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} title="${t}"><span aria-hidden="true">${i}</span><b>${t}</b></a>`;
   if (!$('#qfab')) document.body.insertAdjacentHTML('beforeend', '<button type="button" id="qfab" data-act="quickTicket" aria-label="快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button>');
-  $('#side').innerHTML = `<a class="sbrand" href="#/home" title="Casevora-Notes 首頁"><img data-pet src="${petSrc()}" alt="" width="56" height="56"><span><b>Casevora-Notes</b><small>外匯交易學習筆記</small></span></a><button type="button" class="sidetog" data-act="toggleSide" aria-label="收起或展開選單" title="收起／展開選單"><span aria-hidden="true">☰</span><b>收起選單</b></button><nav>${NAV.map(a).join('')}<button type="button" class="n-quick" data-act="quickTicket" title="⚡ 快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button></nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
+  $('#side').innerHTML = `<a class="sbrand" href="#/home" title="交易學習Notes 首頁"><img data-pet src="${petSrc()}" alt="" width="56" height="56"><span><b>交易學習Notes</b><small>外匯交易學習筆記</small></span></a><button type="button" class="sidetog" data-act="toggleSide" aria-label="收起或展開選單" title="收起／展開選單"><span aria-hidden="true">☰</span><b>收起選單</b></button><nav>${NAV.map(a).join('')}<button type="button" class="n-quick" data-act="quickTicket" title="⚡ 快速開單"><span aria-hidden="true">⚡</span><b>快速開單</b></button></nav><nav class="n2">${NAV2.map(a).join('')}</nav><p class="where">資料只存在這台裝置的這個瀏覽器</p>`;
   $('#pills').innerHTML = [...NAV, ...NAV2].filter(x => x[0] !== 'help').map(([k, i, t]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</a>`).join('');
   $('#pills .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.querySelectorAll('img[data-pet]').forEach(i => { i.src = petSrc(); });
@@ -37,7 +37,7 @@ async function route() {
   if (isType(p) && id) openRecord(p, id);
   else { const h = isType(p) ? PAGES.list(p, prm) : await (Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? PAGES[p] : PAGES.home)(p, prm); if (my !== turn) return; M.innerHTML = h + (p === 'help' ? '' : guideBox(isType(p) ? 'list_' + p : Object.prototype.hasOwnProperty.call(PAGES, p) && p !== 'list' ? p : 'home')); window.scrollTo(0, 0); }
   if (p !== 'search') $('#q').value = ''; else $('#q').value = prm.get('q') || '';
-  const n = [...NAV, ...NAV2].find(x => x[0] === p); document.title = (n ? n[2] + '｜' : '') + 'Casevora-Notes';
+  const n = [...NAV, ...NAV2].find(x => x[0] === p); document.title = (n ? n[2] + '｜' : '') + '交易學習Notes';
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act] && !b.disabled) { if (b.tagName === 'A' && !b.hasAttribute('href')) e.preventDefault(); ACT[b.dataset.act](b); return; } const im = e.target.closest('.reader figure[data-fid]'); if (im && e.target.tagName === 'IMG') zoomIn(im); });
 $('#searchForm').addEventListener('submit', e => { e.preventDefault(); const q = $('#q').value.trim(); if (q) location.hash = '#/search?q=' + encodeURIComponent(q); });

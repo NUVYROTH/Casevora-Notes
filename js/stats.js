@@ -208,7 +208,7 @@ async function statExport(_, preType) {
   if (res.v !== 'go') return;
   const o = read(res.el), L = expPick(o); if (!L.length) return;
   const per = o.range === 'cur' ? R.label : o.range === 'custom' ? `${o.from || '最早'}～${o.to || '最新'}` : '全部';
-  const fname = `Casevora-Notes_${safeName(per)}_${ymd().replace(/-/g, '')}`;
+  const fname = `交易學習Notes_${safeName(per)}_${ymd().replace(/-/g, '')}`;
   try {
     if (o.fmt === 'json') { download(await buildBackup(L), fname + '.json'); toast(`已匯出 ${L.length} 筆（備份檔）`); return; }
     download(buildXlsx(L, o, per), fname + '.xlsx'); toast(`已匯出 ${L.length} 筆（Excel）`);
@@ -226,7 +226,7 @@ function buildXlsx(L, o, per) {
   const keys = [...new Set(L.map(r => dateOf(r) ? grpKey(o.grp, dateOf(r)) : '~'))].sort();
   const sum = keys.map(k => { const S = L.filter(r => (dateOf(r) ? grpKey(o.grp, dateOf(r)) : '~') === k), c = calc(S); return [S[0] && dateOf(S[0]) ? periodOf(S[0]) : '沒填日期', c.live, c.cls, c.t, c.done, c.win, c.lose, c.rate === null ? '' : Math.round(c.rate * 10) / 10, c.pnl ?? '', c.avgR === null ? '' : Math.round(c.avgR * 100) / 100]; });
   const ca = calc(L);
-  sheets.push({ name: '統計摘要', title: `Casevora-Notes 統計摘要　期間：${per}　${g[0]}分類　製表日期：${showDate(ymd())}`, head: ['期間', '直播筆記', '上課筆記', '交易單', '已出場', '止盈', '止損', '勝率 %', '損益合計', '平均實際盈虧比 R'], w: [26, 10, 10, 10, 10, 8, 8, 10, 12, 16],
+  sheets.push({ name: '統計摘要', title: `交易學習Notes 統計摘要　期間：${per}　${g[0]}分類　製表日期：${showDate(ymd())}`, head: ['期間', '直播筆記', '上課筆記', '交易單', '已出場', '止盈', '止損', '勝率 %', '損益合計', '平均實際盈虧比 R'], w: [26, 10, 10, 10, 10, 8, 8, 10, 12, 16],
     rows: [...sum, ['合計', ca.live, ca.cls, ca.t, ca.done, ca.win, ca.lose, ca.rate === null ? '' : Math.round(ca.rate * 10) / 10, ca.pnl ?? '', ca.avgR === null ? '' : Math.round(ca.avgR * 100) / 100]] });
   for (const m of Object.keys(MODULES)) {
     const S = L.filter(r => r.type === m); if (!S.length) continue;

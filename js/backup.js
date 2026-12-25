@@ -18,14 +18,14 @@ async function backupAll() {
   await flush(); toast('正在整理備份…');
   try {
     const b = await buildBackup([...REC.values()], true), d = new Date();
-    download(b, `Casevora-Notes_備份_${ymd(d)}_${p2(d.getHours())}${p2(d.getMinutes())}.json`);
+    download(b, `交易學習Notes_備份_${ymd(d)}_${p2(d.getHours())}${p2(d.getMinutes())}.json`);
     CFG.lastBackup = Date.now(); await saveCfg(); toast(`備份檔已下載（${showSize(b.size)}）`); return true;
   } catch (e) { toast('備份失敗：' + e.message, 'bad'); return false; }
 }
 /* 檢查並整理備份內容；不合格就停止，不動現有資料 */
 function parseBackup(text) {
   let o; try { o = JSON.parse(text); } catch (e) { throw new Error('這個檔案不是完整的 JSON，可能下載到一半或被改過。'); }
-  if (!o || o.format !== FORMAT || !Array.isArray(o.records) || !Array.isArray(o.files)) throw new Error('這不是 Casevora-Notes 的備份檔。');
+  if (!o || o.format !== FORMAT || !Array.isArray(o.records) || !Array.isArray(o.files)) throw new Error('這不是 交易學習Notes 的備份檔。');
   if (o.version > 1) throw new Error('備份檔來自較新的版本，請先重新整理網頁再試。');
   const S = v => typeof v === 'string' ? v : '', N = v => Number.isFinite(v) ? v : Date.now(), A = v => Array.isArray(v) ? v : [], ID = v => { if (!/^[a-z]_[a-z0-9]{6,40}$/.test(v)) throw new Error('備份檔的資料編號不正確。'); return v; };
   const strs = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\w+$/.test(k) && typeof v === 'string'));

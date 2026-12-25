@@ -181,7 +181,7 @@ async function buildDocx(recs) {
   const files = [
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
-    ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Casevora-Notes 匯出</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`],
+    ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>交易學習Notes 匯出</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`],
     ['word/document.xml', doc], ['word/_rels/document.xml.rels', rels], ...media.map(m => [m[0], m[1]])
   ];
   return zipStore(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
@@ -338,7 +338,7 @@ function pdfFromJpegs(jpgs, w, h, links = [], imgs = [], data = null) {
   obj(2, () => add(`<< /Type /Pages /Kids [${plan.map(P => `${P.page} 0 R`).join(' ')}] /Count ${N} >>`));
   plan.forEach((P, i) => {
     const ex = imgs[i] || [];
-    const foot = `Casevora-Notes  ${i + 1} / ${N}`;
+    const foot = `交易學習Notes  ${i + 1} / ${N}`;
     const cs = `q 595 0 0 842 0 0 cm /Im0 Do Q BT /F1 8.5 Tf 0.55 g ${(297.5 - foot.length * 2.2).toFixed(1)} 30 Td (${foot}) Tj ET` + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
     const xo = `/Im0 ${P.bg} 0 R` + P.ex.map((n, k) => ` /Im${k + 1} ${n} 0 R`).join('');
     obj(P.page, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << ${xo} >> >> /Contents ${P.cont} 0 R${annots(links[i])} >>`));
