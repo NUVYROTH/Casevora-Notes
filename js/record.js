@@ -186,6 +186,32 @@ function setStatus(to) {
 }
 
 /* 出場日期沒填時畫面先顯示今天；真的填了出場價或結果才存進去 */
+/* 自動帶入：選止盈／止損／保本時的出場價、打到停損會賠多少、損益金額。自己改過的就不再蓋掉；清空會恢復自動 */
+const AUTO_KEYS = ['exit', 'risk', 'pnl'];
+function autoVal(f, k) {
+  if (k === 'exit') { const p = { 止盈: f.target, 止損: f.stop, 保本: f.entry }[f.result]; return p ? String(p).trim() : ''; }
+  const p = num(f.margin) > 0 && plOf(f, k === 'risk' ? f.stop : f.exit);
+  if (!p || p.u === null) return '';
+  return k === 'risk' ? `${plNum(p.u)} U` : `${p.u >= 0 ? '+' : '-'}${plNum(p.u)} U`;
+}
+function autoFill(r) {
+  if (r.type !== 'ticket') return;
+  const A = r.auto || (r.auto = {});
+  for (const k of AUTO_KEYS) {
+    const i = $(`[data-path="f.${k}"]`); if (i && document.activeElement === i) continue;
+    const cur = String(r.f[k] ?? '').trim(); if (cur && cur !== A[k]) continue;
+    const v = autoVal(r.f, k); A[k] = v; if (v === cur) continue;
+    r.f[k] = v; if (i) i.value = v;
+  }
+}
+/* 交易編號跟著進場日期：還是自動編的格式才改，自己改過的不動 */
+function renoTicket(r) {
+  if (r.type !== 'ticket' || !r.f.date) return;
+  const pre = CFG.ticketPrefix ? CFG.ticketPrefix + '-' : '', no = String(r.f.no || ''), d = r.f.date.replace(/-/g, '');
+  if (no && !(no.startsWith(pre) && /^\d{8}-\d{3}$/.test(no.slice(pre.length)))) return;
+  if (no.slice(pre.length, pre.length + 8) === d) return;
+  r.f.no = nextTicketNo(r.f.date, r.id); const i = $('[data-path="f.no"]'); if (i) i.value = r.f.no;
+}
 function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.type === 'ticket' && !V.rec.f.exitDate && i?.value) V.rec.f.exitDate = parseYmd(i.value) || ymd(); }
 
 /* 槓桿倍數：左右滑 1～1000 倍（低倍數那段比較細），也可以自己打 */
@@ -211,9 +237,9 @@ document.addEventListener('input', e => {
 document.addEventListener('input', e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
-  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value); if (iso === null) return; const [o, k] = slot(d.path); o[k] = iso; const pk = t.parentElement.querySelector('.datepick input'); if (pk) pk.value = iso; if (d.path === 'f.exitDate') keepExitDate(); return dirty(); }
+  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value); if (iso === null) return; const [o, k] = slot(d.path); o[k] = iso; const pk = t.parentElement.querySelector('.datepick input'); if (pk) pk.value = iso; if (d.path === 'f.exitDate') keepExitDate(); if (d.path === 'f.date') renoTicket(V.rec); return dirty(); }
   if (t.closest('.datepick')) { const box = t.closest('.datebox').querySelector('[data-date]'); if (t.value && box) { box.value = slashYmd(t.value); box.dispatchEvent(new Event('input', { bubbles: true })); } return; }
-  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.exit' && t.value.trim()) keepExitDate(); if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); drawCalc(); return dirty(); }
+  if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.exit' && t.value.trim()) keepExitDate(); if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); autoFill(V.rec); drawCalc(); return dirty(); }
   if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
   if (d.chtitle) { V.rec.chapters.find(c => c.id === d.chtitle).title = t.value; return dirty(); }
   if (d.draft) { V.rec.draft[d.draft] = t.value; return dirty(); }
@@ -229,7 +255,7 @@ document.addEventListener('change', async e => {
   }
   if (d.path === 'f.status') { setStatus(t.value); return dirty(); }
   if (d.path === 'f.no') { const same = live('ticket').find(x => x.id !== V.rec.id && x.f.no === t.value.trim()); if (same) toast(`編號 ${t.value} 已經用在「${titleOf(same)}」`, 'bad'); }
-  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; if (d.path === 'f.result') { keepExitDate(); setStatus(ST_DONE); } redraw('rounds', roundBox(V.rec)); drawCalc(); return dirty(); }
+  if (t.type === 'radio' && d.path) { slot(d.path)[0][slot(d.path)[1]] = t.value; if (d.path === 'f.result') { keepExitDate(); setStatus(ST_DONE); } redraw('rounds', roundBox(V.rec)); autoFill(V.rec); drawCalc(); return dirty(); }
   if (d.cols) { V.rec.cols[d.cols.split('.')[1]] = +t.value; drawGroup(d.cols); return dirty(); }
   if (d.todo === 'done') { V.rec.todos.find(x => x.id === t.parentElement.dataset.id).done = t.checked; redraw('todos', todosHTML()); return dirty(); }
 });

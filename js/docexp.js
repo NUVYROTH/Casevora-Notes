@@ -74,7 +74,7 @@ function linkRuns(rs) {
   return out;
 }
 async function recBlocks(r) {
-  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px'; box.innerHTML = docHTML(r); document.body.append(box);
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px'; box.innerHTML = docHTML(r, true); document.body.append(box);
   $$('details', box).forEach(d => d.open = true); await hydrate(box);
   await Promise.all($$('img', box).map(i => i.decode ? i.decode().catch(() => {}) : null));
   const out = [], M = MODULES[r.type];
@@ -108,7 +108,7 @@ async function recBlocks(r) {
       else if (tg === 'TABLE') {
         for (const tr of $$('tr', c)) { const cells = [...tr.children]; if (c.classList.contains('meta') && cells.length === 2) { const k = cells[0].textContent.trim(), v = cells[1].innerText ?? cells[1].textContent; if (v.trim()) out.push({ t: 'kv', k, v: v.trim() }); } else { const v = cells.map(x => x.textContent.trim()).filter(Boolean).join('　｜　'); if (v) out.push({ t: 'p', runs: [{ t: v, b: cells[0]?.tagName === 'TH' }] }); } }
       }
-      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? 60 : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align);
+      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? (c.closest('.bigpics') ? 100 : 60) : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align);
       else if (tg === 'IMG') img(c);
       else if (/^(BUTTON|INPUT|SELECT|SCRIPT|STYLE)$/.test(tg)) continue;
       else if (c.children.length) walk(c, lvl);

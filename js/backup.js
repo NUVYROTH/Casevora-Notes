@@ -44,6 +44,7 @@ function parseBackup(text) {
     if (r.type === 'class') n.chapters = A(r.chapters).map(c => { const f = strs(c.f); for (const k in f) f[k] = sanitize(f[k]); return { id: ID(c.id), title: S(c.title), f }; });
     if (r.type === 'ticket') {
       if (!STATUS.includes(n.f.status)) n.f.status = STATUS[0];
+      n.auto = strs(r.auto);
       n.draft = { ...strs(r.draft), ...(r.draft?.files ? { files: A(r.draft.files).map(file) } : {}) };
       n.tracks = A(r.tracks).map(t => t.kind === 'status' ? { id: ID(t.id), kind: 'status', from: S(t.from), to: S(t.to), createdAt: N(t.createdAt) } : { id: ID(t.id), kind: 'note', date: S(t.date), stage: S(t.stage), by: S(t.by), text: S(t.text), createdAt: N(t.createdAt), files: A(t.files).map(file), versions: A(t.versions).map(v => ({ date: S(v.date), stage: S(v.stage), by: S(v.by), text: S(v.text), savedAt: N(v.savedAt) })), ...(t.void ? { void: { at: N(t.void.at), reason: S(t.void.reason) } } : {}) });
       const val = (k, v) => Array.isArray(v) ? v.map(x => typeof x === 'string' ? x : file(x)) : rich.has(k) ? sanitize(S(v)) : S(v);

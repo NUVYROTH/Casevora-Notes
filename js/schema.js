@@ -51,10 +51,10 @@ const MODULES = {
         F('side', '方向', 'pick', { opts: ['做多', '做空'] }), F('cat', '交易類別', 'cat'), F('tf', '週期', 'text', { suggest: 1, ph: '例：1H 看方向、15m 進場' }),
         F('setup', '進場依據', 'area', { full: 1, chips: 1 }), F('plan', '進場前的想法', 'rich', { main: 1, ph: '為什麼進場？看到什麼訊號？' }), F('files', '進場截圖', 'files')] },
       { id: 'price', title: '價位與倉位', fields: [
-        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lev', '槓桿倍數', 'text', { lev: 1 }), F('margin', '本金（U）', 'text', { ph: '選填，例：100' }), F('fee', '手續費', 'text', { feePick: 1 }), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '例：100 USD' }), F('plannedRR', '計畫盈虧比', 'calc'), F('plannedPL', '停損虧多少、止盈賺多少', 'calc')] },
+        F('entry', '進場價', 'text', { ph: '例：1.0850' }), F('stop', '停損價', 'text'), F('target', '止盈價', 'text'), F('lev', '槓桿倍數', 'text', { lev: 1 }), F('margin', '本金（U）', 'text', { ph: '選填，例：100' }), F('fee', '手續費', 'text', { feePick: 1 }), F('lots', '下單手數（lot）', 'text', { ph: '選填，不會算可以空著' }), F('risk', '打到停損會賠多少', 'text', { ph: '填本金和停損價就會自動算' }), F('plannedRR', '計畫盈虧比', 'calc'), F('plannedPL', '停損虧多少、止盈賺多少', 'calc')] },
       { id: 'tracks', title: '持倉追蹤紀錄', fields: [F('tracks', '追蹤紀錄', 'tracks')] },
       { id: 'exit', title: '出場結果', fields: [
-        F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '例：+250 或 -100' }), F('realRR', '實際盈虧比（R）', 'calc'), F('realPL', '實際賺賠（本金 %、U）', 'calc'), F('exitPics', '出場截圖', 'files')] },
+        F('exitDate', '出場日期', 'date'), F('exit', '出場價', 'text'), F('result', '結果', 'pick', { opts: RESULTS }), F('pnl', '損益金額', 'text', { ph: '填本金和出場價就會自動算' }), F('realRR', '實際盈虧比（R）', 'calc'), F('realPL', '實際賺賠（本金 %、U）', 'calc'), F('exitPics', '出場截圖', 'files')] },
       { id: 'review', title: '交易檢討', fields: [F('good', '做對的地方', 'rich', { main: 1 }), F('bad', '做錯的地方', 'rich'), F('lesson', '下次要改進', 'rich')] },
       { id: 'log', title: '修改歷史', fields: [F('log', '修改歷史', 'log')] }]
   }
@@ -120,10 +120,10 @@ function newRecord(type) {
   if (type === 'ticket') { Object.assign(r, { tracks: [], log: [], rounds: [], draft: {} }); r.f.status = STATUS[0]; r.f.lev = '500'; r.f.no = nextTicketNo(); if (CFG.cats.ticket.includes('日內')) r.f.cat = '日內'; }
   return r;
 }
-function nextTicketNo() {
-  const pre = `${CFG.ticketPrefix ? CFG.ticketPrefix + '-' : ''}${ymd().replace(/-/g, '')}-`;
+function nextTicketNo(day = ymd(), self = '') {
+  const pre = `${CFG.ticketPrefix ? CFG.ticketPrefix + '-' : ''}${day.replace(/-/g, '')}-`;
   let n = 0;
-  for (const r of REC.values()) if (r.type === 'ticket' && (r.f.no || '').startsWith(pre)) n = Math.max(n, parseInt(r.f.no.slice(pre.length), 10) || 0);
+  for (const r of REC.values()) if (r.type === 'ticket' && r.id !== self && (r.f.no || '').startsWith(pre)) n = Math.max(n, parseInt(r.f.no.slice(pre.length), 10) || 0);
   return pre + String(n + 1).padStart(3, '0');
 }
 const titleOf = r => r.f[MODULES[r.type].titleKey] || (r.type === 'ticket' && r.f.no) || '未命名';
