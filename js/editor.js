@@ -418,16 +418,23 @@ async function markFig(f, ed) {
       const pt = e => { const r = pic.getBoundingClientRect(); return { x: cl((e.clientX - r.left) / r.width), y: cl((e.clientY - r.top) / r.height) }; };
       const typeAt = (p, old) => {
         const c = old?.c || color, s = old?.s || size, px = long() * MARK_SIZES[s][2], inp = document.createElement('input');
-        inp.className = 'mkinput'; inp.value = old?.t || ''; inp.maxLength = 80; inp.setAttribute('aria-label', '要打在圖上的字');
-        Object.assign(inp.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', fontSize: Math.max(14, px) + 'px', color: MARK_COLORS[c][1], background: markEdge(c) });
+        inp.className = 'mkinput'; inp.value = old?.t || ''; inp.maxLength = 80; inp.setAttribute('aria-label', '要打在圖上的字'); inp.dataset.c = c;
+        Object.assign(inp.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', fontSize: Math.max(14, px) + 'px', color: MARK_COLORS[c][1] });
         let done = false;
+        /* 框跟著字變寬；靠右邊打字時往左讓，字才不會超出圖片 */
+        const x0 = p.x, place = () => {
+          const g = document.createElement('canvas').getContext('2d'); g.font = `bold ${parseFloat(inp.style.fontSize)}px ${getComputedStyle(inp).fontFamily}`;
+          const W = wrap.clientWidth, w = Math.min(W, Math.max(g.measureText(inp.value).width + 24, parseFloat(inp.style.fontSize) * 7)), left = Math.max(0, Math.min(x0 * W, W - w));
+          inp.style.width = w + 'px'; inp.style.left = left + 'px'; p = { x: left / W, y: p.y };
+        };
         const end = keep => { if (done) return; done = true; commit = () => {}; const t = inp.value.trim(); inp.remove();
           if (keep && t) { if (old) old.t = t; else items.push({ t, x: p.x, y: p.y, c, s }); } else if (keep && old) items.splice(items.indexOf(old), 1);
           draw(); };
         commit = () => end(true);
         inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
         inp.addEventListener('blur', () => end(true));
-        wrap.append(inp); inp.focus();
+        wrap.append(inp);
+        inp.addEventListener('input', place); place(); inp.focus({ preventScroll: true });
       };
       wrap.addEventListener('click', e => {
         if (tool !== 'text' || e.target.closest('.mkinput')) return;

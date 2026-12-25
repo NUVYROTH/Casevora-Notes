@@ -464,5 +464,7 @@ figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w
 .markview .crop.mark{flex:none;max-width:none;margin:auto}.markview .crop.mark img{width:100%;max-width:none;max-height:none}
 .crop.mark[data-tool=text]{cursor:text}.crop.mark[data-tool=move]{cursor:grab;touch-action:auto}
 .mktext{position:absolute;font-weight:700;line-height:1.2;white-space:pre;paint-order:stroke fill}
-.mkinput{position:absolute;z-index:2;line-height:1.2;font-weight:700;border:2px dashed var(--brand);border-radius:4px;padding:0 4px;width:14em;max-width:90%}
+.dlg.markdlg input.mkinput{position:absolute;z-index:2;box-sizing:border-box;min-height:0;height:auto;margin:0;line-height:1.3;font-weight:700;border:2px dashed var(--brand);border-radius:4px;padding:0 4px;max-width:100%}
+.dlg.markdlg input.mkinput[data-c=red]{background:#fff}.dlg.markdlg input.mkinput[data-c=yellow]{background:#222}
+.markdlg .crop.mark{overflow:clip}
 .markdlg .mkn{margin:0;min-height:1.7em;flex:none}
