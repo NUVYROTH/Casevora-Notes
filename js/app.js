@@ -26,6 +26,20 @@ function drawNav(cur) {
 Object.assign(ACT, { openSide() { document.body.classList.add('side'); }, closeSide() { document.body.classList.remove('side'); },
   toggleSide() { if (matchMedia('(max-width:820px)').matches) return ACT.closeSide(); const m = document.documentElement.classList.toggle('sidemini'); try { localStorage.setItem('casevoraNotes_side', m ? 'mini' : ''); } catch (e) { /* 存不了就只這次 */ } } });
 try { if (localStorage.getItem('casevoraNotes_side') === 'mini') document.documentElement.classList.add('sidemini'); } catch (e) { /* 無痕模式 */ }
+/* 手機版：長頁面的區塊收成一排標題，點一下才展開 */
+const FOLD_OPEN = { stats: ['交易結果'], data: ['完整備份', '還原備份'], settings: [] }, FOLDED = new Map();
+function foldPanels() {
+  const page = (location.hash.slice(2) || 'home').split(/[/?]/)[0];
+  if (!FOLD_OPEN[page] || !matchMedia('(max-width:820px)').matches) return;
+  $$('#main section.panel:not(.fold)').forEach(p => {
+    const h = p.querySelector(':scope > h2'); if (!h) return;
+    const key = page + h.textContent, shut = FOLDED.has(key) ? FOLDED.get(key) : !FOLD_OPEN[page].some(t => h.textContent.includes(t));
+    p.classList.add('fold'); p.classList.toggle('shut', shut); h.tabIndex = 0; h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', String(!shut));
+    const flip = () => { const s = p.classList.toggle('shut'); FOLDED.set(key, s); h.setAttribute('aria-expanded', String(!s)); };
+    h.addEventListener('click', flip); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  });
+}
+new MutationObserver(foldPanels).observe($('#main'), { childList: true, subtree: true });
 let turn = 0, shown = '';
 async function route() {
   const my = ++turn; await flush();
