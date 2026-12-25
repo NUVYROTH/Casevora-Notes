@@ -2,24 +2,25 @@
 'use strict';
 const quickItems = () => {
   const recent = [...live('ticket')].sort((a, b) => b.createdAt - a.createdAt).map(r => (r.f.item || '').trim()).filter(Boolean);
-  return [...new Set([...recent, ...splitList(CFG.assets)])].slice(0, 10);
+  return [...new Set(['BTC', 'ETH', '黃金', ...recent, ...splitList(CFG.assets)])].slice(0, 10);
 };
 async function quickTicket() {
   document.body.classList.remove('side');
   const items = quickItems(), shots = [];
+  const last = [...live('ticket')].sort((a, b) => b.createdAt - a.createdAt).map(r => (r.f.item || '').trim()).find(Boolean) || items[0];
   const chip = (act, v, on = false) => `<button type="button" class="chip ${on ? 'on' : ''}" data-q="${act}" data-val="${esc(v)}" aria-pressed="${on}">${esc(v)}</button>`;
   const body = `<div class="qk">
-    <div class="qrow"><span class="lab">商品</span><div class="setchips">${items.map((v, i) => chip('item', v, i === 0)).join('')}<input class="qother" name="other" placeholder="其他商品" aria-label="其他商品" maxlength="20"></div></div>
+    <div class="qrow"><span class="lab">商品</span><div class="setchips">${items.map(v => chip('item', v, v === last)).join('')}<input class="qother" name="other" placeholder="其他商品" aria-label="其他商品" maxlength="20"></div></div>
     <div class="qrow qdir"><span class="lab">方向</span><div class="seg"><label><input type="radio" name="side" value="做多" checked><span>做多</span></label><label><input type="radio" name="side" value="做空"><span>做空</span></label></div>
       <span class="lab">類別</span><select name="cat" aria-label="交易類別">${CFG.cats.ticket.map(c => `<option ${c === '日內' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-    <div class="qprice"><label>進場價<input name="entry" inputmode="decimal" autocomplete="off"></label><label>停損價<input name="stop" inputmode="decimal" autocomplete="off"></label><label>止盈價<input name="target" inputmode="decimal" autocomplete="off"></label><div class="qlev"><span>槓桿倍數</span>${levHTML('name="lev"', '500')}</div><label>本金（U）<input name="margin" inputmode="decimal" autocomplete="off" placeholder="選填"></label><div class="qlev"><span>手續費</span>${feeHTML('name="fee"', '')}</div></div>
+    <div class="qprice"><label>進場價<input name="entry" inputmode="decimal" autocomplete="off"></label><label>止盈價<input name="target" inputmode="decimal" autocomplete="off"></label><label>停損價<input name="stop" inputmode="decimal" autocomplete="off"></label><div class="qlev"><span>槓桿倍數</span>${levHTML('name="lev"', '500')}</div><label>本金（U）<input name="margin" inputmode="decimal" autocomplete="off" placeholder="選填"></label><div class="qlev"><span>手續費</span>${feeHTML('name="fee"', '')}</div></div>
     <p class="qpl muted small" aria-live="polite"></p>
     <p class="qrr muted small" aria-live="polite">填好三個價格會自動算盈虧比</p>
     <div class="qrow"><span class="lab">進場依據</span><div class="setchips">${CFG.setups.map(s => chip('setup', s)).join('')}</div></div>
     <div class="qshot" tabindex="0" role="button" aria-label="進場截圖：點一下再按 Ctrl+V 貼上，或點兩下選檔案"><span class="muted">📋 進場截圖：點一下這裡再按 <b>Ctrl+V</b> 貼上（點兩下可以選檔案）</span><div class="qthumbs"></div></div>
     <label class="qnote">一句話想法（選填）<input name="note" maxlength="200" placeholder="例：15m CISD 後回到 FVG 進場"></label>
   </div>`;
-  let chosen = items[0] || '';
+  let chosen = items.includes(last) ? last : items[0];
   const res = await dialog({ title: '⚡ 快速開單', wide: true, body, buttons: [['open', '存好並打開完整單'], ['ok', '存好', 'pri']], onOpen(d) {
     const q = n => d.querySelector(`[name="${n}"]`), rr = d.querySelector('.qrr'), box = d.querySelector('.qshot'), th = d.querySelector('.qthumbs');
     const calcRR = () => { const v = rrOf({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, side: d.querySelector('[name="side"]:checked').value }, 'plannedRR'); rr.textContent = v === null ? '填好三個價格會自動算盈虧比' : `計畫盈虧比 ${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; rr.classList.toggle('bad', v !== null && v < 0); };
