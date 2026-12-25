@@ -1,7 +1,7 @@
 /* 啟動、選單與頁面切換 */
 'use strict';
 const NAV = [['home', '🏠', '首頁'], ['live', '📺', '直播重點'], ['class', '🎓', '上課重點'], ['ticket', '📋', '開單紀錄'], ['stats', '📊', '統計分析']], NAV2 = [['data', '🗂️', '資料與備份'], ['trash', '🗑️', '回收桶'], ['settings', '⚙️', '設定'], ['help', '❓', '使用說明']];
-const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; applyZoom(); };
+const applyLook = () => { document.documentElement.dataset.fs = CFG.fontSize; document.documentElement.dataset.sc = CFG.sideColor === 'rl' ? 'rl' : 'gl'; applyZoom(); };
 /* 整個畫面縮小／放大（只記在這台裝置） */
 const ZOOMS = [60, 70, 80, 90, 100, 110, 125];
 /* 筆記頁和其他頁面分開記：筆記裡縮小，首頁不會跟著變小 */

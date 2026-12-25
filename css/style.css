@@ -30,7 +30,7 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(-
 .stats a{padding:16px 20px 14px;text-decoration:none;border-top:5px solid var(--mc);border-right:1px solid var(--line);display:grid}.stats a:last-child{border-right:0}.stats a:hover{background:var(--tint)}.stats strong{font-size:2rem;line-height:1.25;font-variant-numeric:tabular-nums}.stats span{color:var(--soft)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:20px;min-width:0}.panel>h2{margin-bottom:8px}.panel p{max-width:46em}.panel p+*{margin-top:12px}.panel h3{margin:16px 0 6px}.late-p{border-left:5px solid var(--late)}
 .mini{list-style:none;margin:0;padding:0}.mini a{display:flex;align-items:center;gap:10px;padding:9px 4px;text-decoration:none;border-top:1px solid var(--line)}.mini li:first-child a{border-top:0}.mini a:hover .t{text-decoration:underline}.mini .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini time{color:var(--soft);font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}.dot{width:10px;height:18px;border-radius:2px;background:var(--mc);flex:none}
-.st{display:inline-block;font-size:.82rem;line-height:1.5;padding:2px 9px;border-radius:5px;white-space:nowrap;font-weight:700}.s-todo{background:#ffe3df;color:#8f1d16}.s-doing{background:#dcebfb;color:#164a80}.s-check{background:#fff0c2;color:#6b4700}.s-redo{background:#f0e0f7;color:#6a2a86}.s-done{background:#d9efe6;color:#175a48}.s-late{background:var(--late);color:#fff}
+.st{display:inline-block;font-size:.82rem;line-height:1.5;padding:2px 9px;border-radius:5px;white-space:nowrap;font-weight:700}.s-todo{background:#fff0c2;color:#6b4700}.s-doing{background:#dcebfb;color:#164a80}.s-check{background:#fff0c2;color:#6b4700}.s-redo{background:#f0e0f7;color:#6a2a86}.s-done{background:#e6e8ee;color:#3e4656}.s-late{background:var(--late);color:#fff}
 .alert{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:#fff6db;border:1px solid #e2c46d;border-radius:9px;padding:12px 16px;margin-bottom:20px}.alert p{flex:1 1 280px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.chips button{border:2px solid var(--line);background:var(--paper);border-radius:12px;padding:6px 13px;min-height:40px;white-space:nowrap}.chips .on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chiprow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:14px}.chiprow .chips{margin-bottom:0;min-width:0}.chipact{gap:8px}
@@ -480,3 +480,12 @@ figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w
 .seg input[data-path="f.result"][value="保本"]:checked+span{background:#7a8699;color:#fff}
 .seg input[data-path="f.result"][value="手動出場"]:checked+span{background:#e39a1f;color:#fff}
 .seg input[data-path="f.result"]:checked+span{box-shadow:none;font-weight:700}
+/* 做多做空：預設做多綠、做空紅；設定選「做多紅、做空綠」就對調 */
+:root{--long-bg:#d7f0df;--long-c:#17663a;--long-s:#1b8a4a;--short-bg:#fbe0dd;--short-c:#a3261b;--short-s:#c8372d}
+html[data-sc=rl]{--long-bg:#fbe0dd;--long-c:#a3261b;--long-s:#c8372d;--short-bg:#d7f0df;--short-c:#17663a;--short-s:#1b8a4a}
+.rtag.sd-long{background:var(--long-bg);color:var(--long-c)}.rtag.sd-short{background:var(--short-bg);color:var(--short-c)}
+.seg input[data-path="f.side"][value="做多"]:checked+span,.seg input[name="side"][value="做多"]:checked+span{background:var(--long-s);color:#fff;box-shadow:none;font-weight:700}
+.seg input[data-path="f.side"][value="做空"]:checked+span,.seg input[name="side"][value="做空"]:checked+span{background:var(--short-s);color:#fff;box-shadow:none;font-weight:700}
+/* 交易類別各一個顏色（日內、波段、短線、其他…） */
+.rtag.cat-0{background:#dff1fb;color:#14577a}.rtag.cat-1{background:#ece3fb;color:#4f2a86}.rtag.cat-2{background:#fde2ef;color:#8a1f55}.rtag.cat-3{background:#e9ebef;color:#465062}
+.rtag.cat-4{background:#e0f4f1;color:#13605a}.rtag.cat-5{background:#fdf0d8;color:#7a4a00}.rtag.cat-6{background:#e5eafc;color:#2a3f8a}.rtag.cat-7{background:#f3ead9;color:#5e4520}.rtag.cat-x{background:#eceff3;color:#465062}
