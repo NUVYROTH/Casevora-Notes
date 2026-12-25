@@ -73,8 +73,16 @@ function linkRuns(rs) {
   }
   return out;
 }
+/* 筆記畫面上的圖片最寬 1000 點、置中；匯出時照同樣比例縮，PDF／Word 才跟畫面一樣 */
+function figScale() {
+  const ed = [...document.querySelectorAll('.rich, .reader-doc .reader')].find(e => e.clientWidth > 200 && !e.closest('[data-exp]'));
+  let E = 0; if (ed) { const cs = getComputedStyle(ed); E = ed.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0); }
+  try { if (E > 200) localStorage.setItem('casevora-edw', String(Math.round(E))); else E = +localStorage.getItem('casevora-edw') || 0; } catch { }
+  return E > 1000 ? 1000 / E : 1;
+}
 async function recBlocks(r) {
-  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px'; box.innerHTML = docHTML(r, true); document.body.append(box);
+  const K = figScale();
+  const box = document.createElement('div'); box.dataset.exp = '1'; box.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px'; box.innerHTML = docHTML(r, true); document.body.append(box);
   $$('details', box).forEach(d => d.open = true); await hydrate(box);
   await Promise.all($$('img', box).map(i => i.decode ? i.decode().catch(() => {}) : null));
   const out = [], M = MODULES[r.type];
@@ -87,11 +95,11 @@ async function recBlocks(r) {
     walk(c, s2); } } } }; walk(el, { b: b0 }); return linkRuns(rs); };
   const txt = rs => rs.map(x => x.t).join('').trim();
   const push = (t, el, extra = {}) => { const rs = runs(el, /^h/.test(t)); if (txt(rs)) out.push({ t, runs: rs, rich: !!el.closest?.('.reader'), al: el.style?.textAlign === 'center' ? 'center' : '', ...extra }); };
-  const img = (im, w, cap, al) => { if (im && im.naturalWidth) out.push({ t: 'img', im, w: w || 100, cap: (cap || '').trim(), al: al || 'center' }); };
+  const img = (im, w, cap, al, big) => { if (im && im.naturalWidth) out.push({ t: 'img', im, w: (w || 100) * (big ? 1 : K), cap: (cap || '').trim(), al: al || 'center' }); };
   /* 並排的圖片（div.figrow）整列一起匯出，跟筆記畫面一樣 */
   const isRow = el => el.classList?.contains('figrow');
   const row = el => {
-    const items = [...el.children].map(f => ({ im: $('img', f), w: +f.dataset.w || 45, cap: ($('figcaption', f)?.textContent || '').trim() })).filter(i => i.im && i.im.naturalWidth);
+    const items = [...el.children].map(f => ({ im: $('img', f), w: (+f.dataset.w || 45) * K, cap: ($('figcaption', f)?.textContent || '').trim() })).filter(i => i.im && i.im.naturalWidth);
     if (items.length) out.push({ t: 'row', items });
   };
   const walk = (el, lvl = 0) => {
@@ -108,7 +116,7 @@ async function recBlocks(r) {
       else if (tg === 'TABLE') {
         for (const tr of $$('tr', c)) { const cells = [...tr.children]; if (c.classList.contains('meta') && cells.length === 2) { const k = cells[0].textContent.trim(), v = cells[1].innerText ?? cells[1].textContent; if (v.trim()) out.push({ t: 'kv', k, v: v.trim() }); } else { const v = cells.map(x => x.textContent.trim()).filter(Boolean).join('　｜　'); if (v) out.push({ t: 'p', runs: [{ t: v, b: cells[0]?.tagName === 'TH' }] }); } }
       }
-      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? (c.closest('.bigpics') ? 100 : 60) : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align);
+      else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? (c.closest('.bigpics') ? 100 : 60) : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align, c.classList.contains('gpic'));
       else if (tg === 'IMG') img(c);
       else if (/^(BUTTON|INPUT|SELECT|SCRIPT|STYLE)$/.test(tg)) continue;
       else if (c.children.length) walk(c, lvl);
@@ -157,7 +165,7 @@ async function buildDocx(recs) {
           const cx = Math.round(MAXW * it.w * fit / 100), cy = Math.round(cx * m.h / m.w), id = pid++;
           runs += `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${n}.${m.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
         }
-        body.push(`<w:p><w:pPr><w:spacing w:after="60"/></w:pPr>${runs}</w:p>`);
+        body.push(`<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/></w:pPr>${runs}</w:p>`);
         const caps = k.items.map(i => i.cap).filter(Boolean).join('　｜　'); if (caps) body.push(para(run(caps, { sz: 34, color: '777777' })));
       }
       else if (k.t === 'img') {
@@ -279,7 +287,7 @@ async function buildPdf(recs) {
         boxes = boxes.map(b => ({ ...b, w: b.w * q, h: b.h * q }));
         const h = Math.max(...boxes.map(b => b.h));
         if (y + h + capH > PH - MB) newPage('cont');
-        let cx = MX;
+        let cx = MX + Math.max(0, (CW - boxes.reduce((a, b) => a + b.w, 0) - gap * (boxes.length - 1)) / 2);
         for (const b of boxes) {
           IM.push({ im: b.im, x: cx, y, w: b.w, h: b.h });
           if (b.cap) { font(12, false); let t = b.cap; while (t.length > 2 && x.measureText(t).width > b.w) t = t.slice(0, -2) + '…'; x.fillStyle = T.muted; x.fillText(t, cx, y + h + 4 * S); }
