@@ -9,7 +9,7 @@ function winOf(y, from = 1, to = 12) {
   const win = L.filter(r => r.f.result === '止盈').length, lose = L.filter(r => r.f.result === '止損').length;
   const R = L.map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
   const P = L.filter(r => r.f.result || r.f.status === ST_DONE).map(pnlOf).filter(v => v !== null), u = Math.round(P.reduce((a, v) => a + v, 0) * 100) / 100;
-  const uTxt = P.length ? `${u > 0 ? '賺 +' : u < 0 ? '虧 −' : ''}${Math.abs(u).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U` : '—';
+  const uTxt = P.length ? `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U` : '—';
   return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', avg: rTxt(sum / R.length), sum: rTxt(sum), u: uTxt, uc: !P.length ? '' : u > 0 ? 'pos' : u < 0 ? 'neg' : '' };
 }
 function winPanel() {

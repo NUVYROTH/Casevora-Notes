@@ -471,7 +471,7 @@ figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w
 .markdlg .crop.mark{overflow:clip}
 .markdlg .mkn{margin:0;min-height:1.7em;flex:none}
 /* 勝率卡片：這段期間賺多少 U */
-.wcards .wu{font-size:1.25rem;font-weight:800;margin:4px 0 2px}.wcards .wu.pos,.winrate td.pos{color:#1f8a4c}.wcards .wu.neg,.winrate td.neg{color:#c0392b}
+.wcards .wu{font-size:clamp(.8rem,3.4vw,1.25rem);font-weight:800;margin:4px 0 2px;white-space:nowrap;max-width:100%}.wcards .wu.pos,.winrate td.pos{color:#1f8a4c}.winrate td{white-space:nowrap}.wcards .wu.neg,.winrate td.neg{color:#c0392b}
 /* 出場結果各有底色：止盈綠、止損紅、保本灰藍、手動出場橘 */
 .rtag{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:700}
 .rtag.r-tp{background:#d7f0df;color:#17663a}.rtag.r-sl{background:#fbe0dd;color:#a3261b}.rtag.r-be{background:#e4e9f1;color:#46566e}.rtag.r-man{background:#fdebd0;color:#8a5200}
