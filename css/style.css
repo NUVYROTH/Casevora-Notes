@@ -439,3 +439,19 @@ html.zoomed .lbx{width:calc(100vw / var(--zm,1));height:calc(100dvh / var(--zm,1
 /* 筆記裡的圖片：寬度照比例，但最寬 1000px，瀏覽器縮小（Ctrl －）時圖片才會跟著文字一起變小 */
 figure[data-w="10"]{--w:0.1}figure[data-w="15"]{--w:0.15}figure[data-w="20"]{--w:0.2}figure[data-w="25"]{--w:0.25}figure[data-w="30"]{--w:0.3}figure[data-w="35"]{--w:0.35}figure[data-w="40"]{--w:0.4}figure[data-w="45"]{--w:0.45}figure[data-w="50"]{--w:0.5}figure[data-w="55"]{--w:0.55}figure[data-w="60"]{--w:0.6}figure[data-w="65"]{--w:0.65}figure[data-w="70"]{--w:0.7}figure[data-w="75"]{--w:0.75}figure[data-w="80"]{--w:0.8}figure[data-w="85"]{--w:0.85}figure[data-w="90"]{--w:0.9}figure[data-w="95"]{--w:0.95}figure[data-w="100"]{--w:1}
 .rich figure,.reader figure{max-width:calc(var(--w,1) * 1000px)}.rich .figrow,.reader .figrow{max-width:1000px;margin-inline:auto}
+/* 價位與倉位：進場、停損、止盈、本金在左邊一整排，槓桿倍數在右邊（交易單和快速開單都一樣） */
+@media(min-width:821px){
+#sec_price .grid>:has([data-path="f.entry"]){grid-column:1;grid-row:1}
+#sec_price .grid>:has([data-path="f.stop"]){grid-column:1;grid-row:2}
+#sec_price .grid>:has([data-path="f.target"]){grid-column:1;grid-row:3}
+#sec_price .grid>:has([data-path="f.margin"]){grid-column:1;grid-row:4}
+#sec_price .grid>:has([data-path="f.lev"]){grid-column:2;grid-row:1/5;align-self:start}
+}
+@media(min-width:601px){
+.qprice{grid-template-columns:repeat(2,minmax(0,1fr))}
+.qprice>:has([name="entry"]){grid-column:1;grid-row:1}
+.qprice>:has([name="stop"]){grid-column:1;grid-row:2}
+.qprice>:has([name="target"]){grid-column:1;grid-row:3}
+.qprice>:has([name="margin"]){grid-column:1;grid-row:4}
+.qprice>:has([name="lev"]){grid-column:2;grid-row:1/5;align-self:start}
+}
