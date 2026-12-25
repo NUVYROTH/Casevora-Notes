@@ -261,6 +261,8 @@ document.addEventListener('click', e => {
 document.addEventListener('dblclick', e => { const f = e.target.closest('.rich figure'); if (f && e.target.tagName === 'IMG') zoomIn(f); });
 const zoomIn = f => { const all = $$('figure', f.closest('.rich,.reader')).filter(x => x.dataset.fid).map(x => ({ id: x.dataset.fid, caption: $('figcaption', x)?.textContent || '', el: x })); lightbox(all, Math.max(0, all.findIndex(x => x.el === f))); };
 
+/* 畫面縮放時，量到的位置是螢幕上的大小，擺放用的是縮放前的大小，要換算 */
+const zoomOf = el => (el.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;
 /* 圖片工具列：大小、位置、搬移、替換、刪除 */
 function selectFig(f) {
   if (FIG) FIG.classList.remove('sel'); $$('#figbar,.figgrip').forEach(x => x.remove()); FIG = f; if (!f || !f.isConnected) { FIG = null; return; }
@@ -269,7 +271,8 @@ function selectFig(f) {
   b.innerHTML = `${[['25', '小'], ['50', '中'], ['75', '大'], ['100', '滿版']].map(x => `<button type="button" data-fg="w" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i>${[['left', '靠左'], ['center', '置中'], ['right', '靠右']].map(x => `<button type="button" data-fg="align" data-v="${x[0]}">${x[1]}</button>`).join('')}<i></i><button type="button" data-fg="up">上移</button><button type="button" data-fg="down">下移</button><i></i><button type="button" data-fg="zoom">放大</button><button type="button" data-fg="crop">✂️ 裁切</button><button type="button" data-fg="mark">🟥 框起來・打字</button><button type="button" data-fg="row">${f.parentElement?.classList.contains('figrow') ? '取消並排' : '並排'}</button><button type="button" data-fg="cut">剪下</button><button type="button" data-fg="swap">替換</button><button type="button" data-fg="del">刪除</button>`;
   f.closest('.richwrap').append(b);
   const w = f.closest('.richwrap').getBoundingClientRect(), r = f.getBoundingClientRect();
-  b.style.top = (r.top - w.top + 6) + 'px'; b.style.left = Math.max(4, Math.min(r.left - w.left + 6, w.width - b.offsetWidth - 4)) + 'px';
+  const z = zoomOf(f.closest('.richwrap'));
+  b.style.top = ((r.top - w.top) / z + 6) + 'px'; b.style.left = Math.max(4, Math.min((r.left - w.left) / z + 6, w.width / z - b.offsetWidth - 4)) + 'px';
   /* 右下角拉把：按住拖曳就能自己調大小 */
   const g = document.createElement('span'); g.className = 'figgrip'; g.contentEditable = 'false'; g.title = '按住拖曳調整圖片大小'; g.tabIndex = 0;
   Object.entries({ role: 'slider', 'aria-label': '圖片大小（按住拖曳，或用左右鍵）', 'aria-valuemin': 10, 'aria-valuemax': 100, 'aria-valuenow': +f.dataset.w || 100, 'aria-valuetext': (f.dataset.w || 100) + '%' }).forEach(([k, v]) => g.setAttribute(k, v));
@@ -277,19 +280,20 @@ function selectFig(f) {
 }
 function placeGrip(f, g = $('.figgrip')) {
   if (!g || !f.isConnected) return; const w = f.closest('.richwrap').getBoundingClientRect(), im = $('img', f) || f, r = im.getBoundingClientRect();
-  g.style.left = (r.right - w.left - 11) + 'px'; g.style.top = (r.bottom - w.top - 11) + 'px';
+  const z = zoomOf(f.closest('.richwrap'));
+  g.style.left = ((r.right - w.left) / z - 11) + 'px'; g.style.top = ((r.bottom - w.top) / z - 11) + 'px';
 }
 /* 拖曳調整大小：以 5% 為一格，最小 10%、最大 100% */
 let GRIP = null;
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest?.('.figgrip'); if (!g || !FIG) return;
   e.preventDefault(); const ed = FIG.closest('.rich'), cs = getComputedStyle(ed);
-  GRIP = { f: FIG, x: e.clientX, w0: FIG.getBoundingClientRect().width, cw: ed.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), k: FIG.dataset.align === 'center' && FIG.dataset.w !== '100' ? 2 : FIG.dataset.align === 'right' ? -1 : 1 };
+  GRIP = { f: FIG, x: e.clientX, z: zoomOf(ed), w0: FIG.getBoundingClientRect().width / zoomOf(ed), cw: ed.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), k: FIG.dataset.align === 'center' && FIG.dataset.w !== '100' ? 2 : FIG.dataset.align === 'right' ? -1 : 1 };
   g.setPointerCapture?.(e.pointerId); $('#figbar')?.classList.add('dim'); document.documentElement.classList.add('resizing');
 });
 document.addEventListener('pointermove', e => {
-  if (!GRIP) return; const { f, x, w0, cw, k } = GRIP;
-  const pct = Math.max(10, Math.min(100, Math.round((w0 + (e.clientX - x) * k) / cw * 20) * 5));
+  if (!GRIP) return; const { f, x, w0, cw, k, z } = GRIP;
+  const pct = Math.max(10, Math.min(100, Math.round((w0 + (e.clientX - x) / z * k) / cw * 20) * 5));
   if (f.dataset.w !== String(pct)) { f.dataset.w = String(pct); if (pct === 100) f.dataset.align = 'center'; }
   const g = $('.figgrip'); if (g) { g.dataset.pct = pct + '%'; placeGrip(f, g); }
 });
