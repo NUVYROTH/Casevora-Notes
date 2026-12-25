@@ -32,7 +32,7 @@ function fieldHTML(f) {
     case 'todos': return `<div class="fld full" id="todos">${todosHTML()}</div>`;
     case 'trades': return `<div class="full" id="trades">${tradesHTML()}</div>`;
     case 'transcript': return `<div class="fld full"><p class="muted">網站無法自動取得 YouTube 逐字稿。請在 YouTube 影片說明欄按「顯示逐字稿」，複製後貼在這裡，或匯入文字檔。</p><label><span class="lab">${esc(f.label)}</span><textarea ${nm} rows="8" placeholder="貼上逐字稿">${esc(v)}</textarea></label>
-      <div class="btns"><button type="button" class="btn" data-act="importText">匯入 TXT／SRT／VTT</button><button type="button" class="btn" data-act="cleanText">清除時間碼</button><button type="button" class="btn pri" data-act="ai">✨ AI 整理</button></div></div>`;
+      <div class="btns"><button type="button" class="btn" data-act="importText">匯入 TXT／SRT／VTT</button><button type="button" class="btn" data-act="cleanText">清除時間碼</button></div></div>`;
     case 'chapters': return `<div class="full" id="chapters">${r.chapters.map(chapterHTML).join('')}<button type="button" class="btn" data-act="chAdd">＋ 新增章節</button></div>`;
     case 'tracks': return `<div class="full" id="tracks">${tracksHTML()}</div>`;
     case 'log': return `<div class="full" id="log">${logHTML(r)}</div>`;
@@ -285,7 +285,6 @@ const ACT = {
   chUp(b) { collect(); const a = V.rec.chapters, i = a.findIndex(x => x.id === b.closest('.chap').dataset.ch); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; drawChapters(); dirty(); } },
   async importText() { const [f] = await pickFiles({ accept: '.txt,.srt,.vtt,.md,text/plain', multiple: false }); if (!f) return; const buf = await f.arrayBuffer(); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder(new Uint8Array(buf)[0] === 0xff ? 'utf-16le' : 'big5').decode(buf); } const a = $('[data-path="f.transcript"]'); setText(a, (a.value ? a.value + '\n' : '') + t.replace(/^\uFEFF/, '').replace(/\r/g, '')); toast(`已匯入「${f.name}」`); },
   cleanText() { const a = $('[data-path="f.transcript"]'); setText(a, cleanTranscript(a.value)); },
-  ai() { collect(); aiDialog(); },
   async gAdd(b) { const k = b.closest('.fgroup').dataset.group; const fs = await pickFiles(); if (fs.length) addToGroup(k, fs); },
   async gSwap(b) { const k = b.closest('.fgroup').dataset.group, id = b.closest('[data-id]').dataset.id, wasImg = !!b.closest('.gpic'); const [x] = await storeFiles((wasImg ? await pickImages(false) : await pickFiles({ multiple: false })).slice(0, 1), wasImg); if (!x) return; const a = groupItems(k), i = a.findIndex(y => y.id === id); x.caption = a[i].caption; a[i] = x; drawGroup(k); dirty(); toast('已替換'); },
   gDel(b) { const k = b.closest('.fgroup').dataset.group, id = b.closest('[data-id]').dataset.id, [o, p] = groupRef(k); o[p] = o[p].filter(x => x.id !== id); drawGroup(k); dirty(); toast('已刪除'); },

@@ -26,7 +26,7 @@ const MODULES = {
       { id: 'mind', title: '個人心得', fields: [F('mind', '個人心得', 'rich', { main: 1, ph: '哪裡有收穫？哪裡不同意？' })] },
       { id: 'todos', title: '待執行事項', fields: [F('todos', '待執行事項', 'todos')] },
       { id: 'files', title: '相關圖片及附件', fields: [F('files', '圖片及附件', 'files')] },
-      { id: 'script', title: '逐字稿與 AI 整理', fields: [F('transcript', '逐字稿', 'transcript')] }]
+      { id: 'script', title: '逐字稿', fields: [F('transcript', '逐字稿', 'transcript')] }]
   },
   class: {
     name: '上課重點', icon: '🎓', unit: '上課筆記', titleKey: 'title', dateKey: 'date', dateLabel: '上課日期', metaKeys: ['teacher', 'host'],
@@ -41,7 +41,7 @@ const MODULES = {
         F('verify', '需要回測或驗證的內容', 'rich'), F('apply', '可以用在交易上的做法', 'rich')] },
       { id: 'files', title: '第三部分：圖表及教材', fields: [
         F('slides', '課程畫面截圖', 'rich', { open: 1, ph: PIC_PH }), F('board', '圖表標註截圖', 'rich', { open: 1, ph: PIC_PH }), F('site', '實盤範例截圖', 'rich', { open: 1, ph: PIC_PH }), F('handout', '講義或教材', 'files'), F('files', '其他附件', 'files')] },
-      { id: 'script', title: '逐字稿與 AI 整理', fields: [F('transcript', '課堂逐字稿（選填）', 'transcript')] }]
+      { id: 'script', title: '逐字稿', fields: [F('transcript', '課堂逐字稿（選填）', 'transcript')] }]
   },
   ticket: {
     name: '開單紀錄', icon: '📋', unit: '交易單', titleKey: 'item', dateKey: 'date', dateLabel: '進場日期', metaKeys: ['side', 'result'],

@@ -19,7 +19,6 @@
 | `js/files.js` | 圖片、附件、放大檢視 |
 | `js/pages.js` | 首頁、清單、搜尋、設定、使用說明 |
 | `js/export.js`、`js/backup.js` | PDF、JSON 備份與還原 |
-| `js/ai.js`、`backend-example/` | AI 整理與後端範例 |
 | `js/cloud.js`、`docs/cloud-sync.md` | 跨裝置同步的預留接口 |
 | `sw.js` | 離線開啟；新增 js 檔時要加進清單，並把版本號加一 |
 
