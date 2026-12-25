@@ -349,11 +349,11 @@ function pdfFromJpegs(jpgs, w, h, links = [], imgs = [], data = null) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-/* 匯出檔名：一筆 → 那篇的標題-Notes；很多筆 → 第一天-最後一天＋直播／上課／開單-Notes */
+/* 匯出檔名：一筆 → 那篇的標題-月.日Notes（例：四分位-12.25Notes）；很多筆 → 第一天-最後一天＋直播／上課／開單-Notes */
 const EXP_KIND = { live: '直播', class: '上課', ticket: '開單' };
 function expName(L) {
   const clean = s => String(s || '').replace(/[\\/:]/g, '-').replace(/[*?"<>|]/g, '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  if (L.length === 1) { const r = L[0], t = clean(titleOf(r)); return (t && t !== '未命名' ? t : (dateOf(r) || ymd()).replace(/-/g, '')) + '-Notes'; }
+  if (L.length === 1) { const r = L[0], t = clean(titleOf(r)), [, m, d] = (dateOf(r) || ymd()).split('-'), md = `${+m}.${d}`; return (t && t !== '未命名' ? `${t}-${md}` : md) + 'Notes'; }
   const ds = L.map(dateOf).filter(Boolean).sort(), a = (ds[0] || ymd()).replace(/-/g, ''), z = (ds[ds.length - 1] || ymd()).replace(/-/g, '');
   const kinds = new Set(L.map(r => r.type)), kind = kinds.size === 1 ? EXP_KIND[[...kinds][0]] || '' : '';
   return `${a === z ? a : a + '-' + z}${kind}-Notes`;
