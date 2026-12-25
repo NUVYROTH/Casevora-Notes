@@ -495,7 +495,7 @@ html[data-sc=rl]{--long-bg:#fbe0dd;--long-c:#a3261b;--long-s:#c8372d;--short-bg:
 .row .t{flex:1 1 100%;font-size:1rem;line-height:1.35}
 .row .no{display:inline;font-size:.78rem;margin-right:8px}
 .row .bd{order:2;align-items:center}
-.row .meta{order:3;flex:0 1 auto;gap:4px 8px;font-size:.84rem;align-items:center}
+.row .meta{order:3;flex:0 1 auto;width:auto;gap:4px 8px;font-size:.84rem;align-items:center}
 .row .snip,.row .tags{order:4;flex:1 1 100%}
 .row .st{font-size:.76rem;padding:1px 7px}
 .row .rtag{padding:1px 6px;font-size:.8rem}
