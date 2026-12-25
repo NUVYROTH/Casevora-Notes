@@ -36,13 +36,13 @@ function backupNote() {
 const PAGES = {
   home() {
     const all = live(), T = live('ticket'), done = T.filter(r => r.f.status === ST_DONE).length, todo = T.filter(r => r.f.status === STATUS[1]).length, win = T.filter(r => r.f.result === '止盈').length, lose = T.filter(r => r.f.result === '止損').length, late = T.filter(isOverdue).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1);
-    const top = k => [...all].sort((a, b) => b[k] - a[k]).slice(0, 6), todos = live('live').flatMap(r => (r.todos || []).filter(t => !t.done).map(t => [r, t]));
+    const top = L => [...L].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6), todos = live('live').flatMap(r => (r.todos || []).filter(t => !t.done).map(t => [r, t]));
     const stat = (n, l, h, c = '', i = '') => `<a href="${h}" class="${c}"><strong>${n}</strong><span>${l}</span><i aria-hidden="true">${i}</i></a>`;
-    const list = (k, none) => all.length ? `<ul class="mini">${top(k).map(r => mini(r, k)).join('')}</ul>` : `<p class="muted">${none}</p>`;
+    const list = (types, none) => { const L = all.filter(r => types.includes(r.type)); return L.length ? `<ul class="mini">${top(L).map(r => mini(r, 'createdAt')).join('')}</ul>` : `<p class="muted">${none}</p>`; };
     return head('🏠', '首頁') + backupNote() + `<div class="stats">${stat(live('live').length, '直播筆記', '#/live', 'm-live', '📺')}${stat(live('class').length, '上課筆記', '#/class', 'm-class', '🎓')}${stat(T.length, '交易單總數', '#/ticket', 'm-ticket', '📋')}${stat(todo, '持倉中', '#/ticket?st=' + STATUS[1], 'm-ticket', '⏳')}${stat(done, '已出場', '#/ticket?st=' + ST_DONE, 'm-ticket', '✅')}${stat(win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', '勝率', '#/ticket?st=' + ST_DONE, 'm-ticket', '🏆')}</div>
     <div class="btns quick">${Object.keys(MODULES).map(newBtn).join('')}<button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button></div>
     ${late.length ? `<section class="panel late-p"><h2>逾期未完成（${late.length}）</h2><ul class="mini">${late.slice(0, 6).map(r => `<li><a href="#/ticket/${r.id}"><span class="dot m-ticket"></span><span class="t">${esc(titleOf(r))}</span><span class="late">期限 ${showDate(dueOf(r))}</span></a></li>`).join('')}</ul></section>` : ''}
-    <div class="duo"><section class="panel"><h2>最近新增</h2>${list('createdAt', '還沒有紀錄。從上面選一種開始新增。')}</section><section class="panel"><h2>最近更新</h2>${list('updatedAt', '修改過的紀錄會出現在這裡。')}</section></div>
+    <div class="duo"><section class="panel"><h2>最近新增・開單</h2>${list(['ticket'], '還沒有交易單。按「⚡ 快速開單」開始。')}</section><section class="panel"><h2>最近新增・直播、上課</h2>${list(['live', 'class'], '還沒有直播或上課筆記。')}</section></div>
     ${todos.length ? `<section class="panel"><h2>直播待執行事項（${todos.length}）</h2><ul class="mini">${todos.slice(0, 8).map(([r, t]) => `<li><a href="#/live/${r.id}"><span class="t">☐ ${esc(t.t)}</span><span class="muted">${esc(titleOf(r))}</span></a></li>`).join('')}</ul></section>` : ''}`;
   },
   list(m, qs) {
