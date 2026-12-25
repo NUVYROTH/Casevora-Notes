@@ -1,4 +1,4 @@
-/* 統計分析：選年度／每季／每月／每週，看數字卡、交易分析、趨勢圖、依期間分組的紀錄；可選項目匯出 Excel 或備份檔 */
+/* 統計分析：選年度／每季／每月／每週，看數字卡、交易分析、趨勢圖；可選項目匯出 Excel 或備份檔 */
 'use strict';
 const ST_MODES = [['y', '年度'], ['q', '每季'], ['m', '每月'], ['w', '每週']];
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -114,7 +114,6 @@ function statsPage() {
   const res = [...RESULTS.map((l, i) => ({ l, n: T.filter(r => r.f.result === l).length, c: ['#1b8a4a', '#c8372d', '#7a8699', '#e39a1f'][i] })),
     { l: '已出場未填結果', n: T.filter(r => isDone(r) && !RESULTS.includes(r.f.result)).length, c: '#b9a77e' }, { l: '計畫中／持倉中', n: T.filter(r => !isDone(r)).length, c: '#cfd6e2' }].filter(x => x.n || RESULTS.includes(x.l));
   const grp = { y: [b => b.l], q: [b => b.l], m: [b => `${b.l} 那週`], w: [b => b.l] }[STV.mode][0];
-  const groups = B.map(b => ({ l: grp(b), L: cur.filter(r => inS(r, b.a, b.b)).sort((x, y) => dateOf(y).localeCompare(dateOf(x)) || y.createdAt - x.createdAt) })).reverse();
   const noDate = all.filter(r => !stDate(r)).length;
   return head('📊', '統計分析', `<button type="button" class="btn pri" data-act="statExport">⬇ 匯出</button>`) + periodBar()
     + `<p class="muted small stnote">${esc(R.label)}（${showDate(R.from)}～${showDate(R.to)}）。依直播日期、上課日期分到各期；交易單看出場日期，沒填看進場日期。▲▼ 是比${tip}。${noDate ? `另有 ${noDate} 筆沒填日期，沒算進來。` : ''}</p>`
@@ -129,7 +128,7 @@ function statsPage() {
     <h3>盈虧比合計（R）長條圖</h3>${pnlChart(B, bR, 'R', '這段期間沒有填好進場、停損、出場價的交易單。')}
     <h3>損益金額</h3>${pnlChart(B, bPnl)}
     <details class="sttbl"><summary>看數字表格</summary><div class="tscroll"><table><thead><tr><th>期間</th><th>直播</th><th>上課</th><th>交易單</th><th>已出場</th><th>勝率</th><th>損益</th></tr></thead><tbody>${B.map((b, i) => { const k = calc(cur.filter(r => inS(r, b.a, b.b))); return `<tr><td>${esc(b.l)}</td><td>${k.live}</td><td>${k.cls}</td><td>${k.t}</td><td>${k.done}</td><td>${k.rate === null ? '—' : Math.round(k.rate) + '%'}</td><td>${bPnl[i] === null ? '—' : (bPnl[i] > 0 ? '+' : '') + stN(bPnl[i])}</td></tr>`; }).join('')}</tbody></table></div></details></section>`
-    + dayPanel(R) + `<section class="panel"><h2>📅 ${{ y: '依月份', q: '依月份', m: '依週', w: '依日期' }[STV.mode]}分組的紀錄（${cur.length}）</h2>${cur.length ? groups.filter(g => g.L.length).map((g, i) => `<details class="stgrp" ${i < 2 ? 'open' : ''}><summary><b>${esc(g.l)}</b><span class="muted">📺 ${g.L.filter(r => r.type === 'live').length}　🎓 ${g.L.filter(r => r.type === 'class').length}　📋 ${g.L.filter(r => r.type === 'ticket').length}</span></summary><ul class="mini">${g.L.map(recLi).join('')}</ul></details>`).join('') : '<p class="muted">這段期間沒有紀錄。按 ◀ 看上一期，或換成「年度」。</p>'}</section>`;
+    + dayPanel(R) ;
 }
 /* 每天（年度、每季看每週）開了幾單，和損益累計的起伏 */
 function dayPanel(R) {
