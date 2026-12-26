@@ -98,10 +98,10 @@ function recTable(L) {
   const tk = L.every(r => r.type === 'ticket');
   const name = r => `<td class="nm"><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span>${esc(titleOf(r))}</a></td>`;
   const day = r => `<td>${showDate(dateOf(r)).slice(5)}</td>`;
-  const row = r => { if (!tk) return `<tr>${name(r)}<td>${esc(r.f.cat || '—')}</td>${day(r)}</tr>`;
+  const row = r => { if (!tk) return `<tr>${day(r)}${name(r)}<td>${esc(r.f.cat || '—')}</td></tr>`;
     const n = pnlOf(r);
-    return `<tr>${name(r)}<td>${badge(r)}</td><td>${r.f.result ? `<span class="rtag ${RES_CLS[r.f.result] || ''}">${esc(r.f.result)}</span>` : '—'}</td><td class="num ${n > 0 ? 'up' : n < 0 ? 'down' : ''}">${n === null ? '—' : (n > 0 ? '+' : '') + stN(n)}</td>${day(r)}</tr>`; };
-  const heads = tk ? ['商品', '狀態', '結果', '損益', '日期'] : ['標題', '分類', '日期'];
+    return `<tr>${day(r)}${name(r)}<td>${badge(r)}</td><td>${r.f.result ? `<span class="rtag ${RES_CLS[r.f.result] || ''}">${esc(r.f.result)}</span>` : '—'}</td><td class="num ${n > 0 ? 'up' : n < 0 ? 'down' : ''}">${n === null ? '—' : (n > 0 ? '+' : '') + stN(n)}</td></tr>`; };
+  const heads = tk ? ['日期', '商品', '狀態', '結果', '損益'] : ['日期', '標題', '分類'];
   return `<div class="tscroll"><table class="stdl ${tk ? 'tk' : ''}"><thead><tr>${heads.map(h => `<th ${h === '損益' ? 'class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`;
 }
 

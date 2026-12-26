@@ -543,8 +543,8 @@ details.pickbar:not([open]) .pkn{display:block;margin:0;font-size:.75rem}details
 table.stdl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 table.stdl th,table.stdl td{padding:8px 8px;border:0;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;vertical-align:middle;background:none}
 table.stdl th{font-size:.85rem;color:var(--soft);font-weight:700;border-bottom-width:2px}
-table.stdl th:first-child,table.stdl td.nm{text-align:left}
+table.stdl th:first-child,table.stdl td:first-child,table.stdl th:nth-child(2),table.stdl td.nm{text-align:left}
 table.stdl .num{text-align:right}table.stdl td.up{color:#1b8a4a;font-weight:700}table.stdl td.down{color:#c8372d;font-weight:700}
 table.stdl td.nm a{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-weight:700}
-table.stdl:not(.tk) td.nm{white-space:normal;width:60%}
+table.stdl:not(.tk) td.nm{white-space:normal;width:55%}
 @media screen and (max-width:600px){table.stdl th,table.stdl td{padding:7px 3px;font-size:.84rem}table.stdl td.nm a{gap:5px}table.stdl .bd,table.stdl .rtag,table.stdl .st{font-size:.74rem;padding:1px 6px}}
