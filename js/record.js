@@ -225,8 +225,10 @@ function keepExitDate() { const i = $('[data-path="f.exitDate"]'); if (V.rec.typ
 const LEV_QUICK = [20, 50, 100, 150, 200, 250, 500, 1000];
 const LEV_SNAP = [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 600, 750, 1000]; // 滑桿只停在這些倍數
 const defLev = () => String(num(CFG.defLev) >= 1 && num(CFG.defLev) <= 1000 ? CFG.defLev : '500'); // 自己設的預設倍數
+const levOdd = v => { const n = num(v); return String(v ?? '').trim() && n > 0 && !LEV_SNAP.includes(n) ? `${plNum(n)} 倍不是常用倍數，確認一下有沒有填錯` : ''; }; // 滑桿以前沒有停在常用倍數，舊的單可能存到 652 這種數字
+const levOn = (box, v) => box.querySelectorAll('[data-lev]').forEach(b => b.classList.toggle('on', b.dataset.lev === String(num(v))));
 const levPos = v => num(v) >= 1 ? Math.round(Math.log(Math.min(1000, num(v))) / Math.log(1000) * 1000) : 0;
-const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍<button type="button" class="btn levdef" title="新的交易單和快速開單都用這個倍數">設為預設</button></span><small class="levnow muted">目前預設 ${esc(defLev())} 倍</small><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"><div class="levq" role="group" aria-label="快速選倍數">${LEV_QUICK.map(n => `<button type="button" data-lev="${n}">${n}</button>`).join('')}</div></div>`;
+const levHTML = (attr, v) => `<div class="levbox"><span class="levnum"><input ${attr} type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="選填" aria-label="槓桿倍數"> 倍<button type="button" class="btn levdef" title="新的交易單和快速開單都用這個倍數">設為預設</button></span><small class="levnow muted">目前預設 ${esc(defLev())} 倍</small><small class="levodd"${levOdd(v) ? '' : ' hidden'}>${esc(levOdd(v))}</small><input type="range" class="levrange" min="0" max="1000" value="${levPos(v)}" aria-label="左右滑選槓桿倍數"><div class="levq" role="group" aria-label="快速選倍數">${LEV_QUICK.map(n => `<button type="button" data-lev="${n}"${String(n) === String(num(v)) ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div>`;
 document.addEventListener('click', async e => {
   const d = e.target.closest?.('.levdef');
   if (d) {
@@ -289,6 +291,7 @@ const feeHTML = (attr, v) => {
 document.addEventListener('input', e => {
   const box = e.target.closest?.('.levbox'); if (!box) return; const r = box.querySelector('.levrange'), n = box.querySelector('.levnum input');
   if (e.target === r) { const raw = 1000 ** (r.value / 1000), v = LEV_SNAP.reduce((a, b) => Math.abs(Math.log(b / raw)) < Math.abs(Math.log(a / raw)) ? b : a); if (n.value !== String(v)) { n.value = String(v); n.dispatchEvent(new Event('input', { bubbles: true })); } } else r.value = levPos(n.value);
+  const o = box.querySelector('.levodd'), w = levOdd(n.value); if (o) { o.textContent = w; o.hidden = !w; } levOn(box, n.value);
 });
 
 /* ---- 輸入事件 ---- */

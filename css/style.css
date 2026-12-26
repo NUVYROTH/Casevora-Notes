@@ -406,7 +406,10 @@ output.calc,.qpl{white-space:pre-line}
 #qfab span{font-size:1.2rem;line-height:1}#qfab:hover{filter:brightness(1.08)}#qfab:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
 main{padding-bottom:110px}
 #side nav .n-quick{background:linear-gradient(135deg,#ff8a00,#ff3d6e)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 4px 12px rgba(255,61,110,.3)}
-@media(max-width:820px){#qfab{right:12px;bottom:46px;padding:14px 20px;font-size:1.05rem}}
+@media(max-width:820px){#qfab{right:12px;bottom:46px;padding:14px 20px;font-size:1.05rem}#qfab b{display:none}#qfab{padding:0;width:56px;height:56px;justify-content:center}#qfab span{font-size:1.6rem}
+.sheet .grid>.fld:has(>.seg>label:nth-child(4)){grid-column:1/-1}.sheet .grid>.fld>.seg:has(>label:nth-child(4)){display:flex;width:100%}.sheet .grid>.fld>.seg:has(>label:nth-child(4))>label{flex:1 1 0;min-width:0;text-align:center}.sheet .grid>.fld>.seg:has(>label:nth-child(4)) span{padding-inline:2px}
+.sheet .grid>.fld{min-width:0}.sheet .grid>.fld>.seg{max-width:100%}
+#toasts{top:calc(8px + env(safe-area-inset-top));bottom:auto}main{padding-bottom:150px}}
 @media print{#qfab{display:none!important}}
 /* 日期：可以自己打，也可以按 📅 從月曆選 */
 .datebox{display:flex;gap:8px;align-items:stretch}.datebox>input{flex:1;min-width:0}
@@ -501,6 +504,7 @@ html[data-sc=rl]{--long-bg:#fbe0dd;--long-c:#a3261b;--long-s:#c8372d;--short-bg:
 .row .rtag{padding:1px 6px;font-size:.8rem}
 }
 /* 槓桿倍數：設為預設 */
+.levodd{display:block;font-size:.85rem;font-weight:700;color:var(--late)}.levodd[hidden]{display:none}.levq button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .levdef{flex:none;min-height:36px;padding:0 10px;font-size:.85rem;white-space:nowrap}.levnow{display:block;margin-top:2px;font-size:.8rem}
 
 /* 手機版精簡：少滑幾頁 */

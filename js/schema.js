@@ -89,7 +89,7 @@ const plNum = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 
 function plLine(p) {
   if (!p) return '';
   const sg = v => (v < 0 ? '−' : '+') + plNum(v);
-  return (p.gu === null ? `交易所顯示 ${sg(p.gpct)}%・扣完手續費 ${sg(p.pct)}%` : `交易所顯示 ${sg(p.gu)} U（${sg(p.gpct)}%）・扣完手續費 ${sg(p.u)} U`) + (p.wiped ? '，超過本金' : '');
+  return (p.gu === null ? `${sg(p.gpct)}%・扣完手續費 ${sg(p.pct)}%` : `${sg(p.gu)} U（${sg(p.gpct)}%）・扣完手續費 ${sg(p.u)} U`) + (p.wiped ? '，超過本金' : '');
 }
 /* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
 const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `手續費：倉位的 ${L[0].rate}%，開倉、平倉各扣一次`; const c = [...new Set(L.map(p => p.fee - p.ofee).sort((a, b) => a - b).map(plNum))]; return `手續費：開倉 ${plNum(L[0].ofee)} U，平倉約 ${c.join('～')} U（倉位的 ${L[0].rate}%，各扣一次）`; };
@@ -100,7 +100,7 @@ function calcText(f, k) {
     const L = [['止盈', f.target], ['停損', f.stop]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]); if (!L.length) return '';
     const net = L[0][1].net;
     const p0 = L[0][1];
-    return [net ? (f.kind === '現貨' ? `實際買入 ${plNum(net)} U` : `保證金 ${plNum(net)} U × ${plNum(p0.lev)} 倍 ＝ 倉位 ${plNum(Math.round(p0.pos * 100) / 100)} U（本金先扣開倉手續費，剩下的是保證金）`) : `用 ${plNum(p0.lev)} 倍算`, ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
+    return [net ? (f.kind === '現貨' ? `實際買入 ${plNum(net)} U` : `保證金 ${plNum(net)} U × ${plNum(p0.lev)} 倍 ＝ 倉位 ${plNum(Math.round(p0.pos * 100) / 100)} U`) : `用 ${plNum(p0.lev)} 倍算`, ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
   }
   if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? [plLine(p), feeLine([p])].filter(Boolean).join('\n') : ''; }
   return rrText(f, k);
