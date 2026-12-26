@@ -13,6 +13,9 @@ const isFree = f => f.fund === '贈金' || f.fund === '倉位券';
 /* 黃金、白銀、原油在 BingX 不收手續費（使用者的實際情況）：沒自己選手續費時用 0 */
 const noFeeItem = s => /黃金|白銀|原油|XAU|XAG|GOLD|SILVER|WTI|BRENT|USOIL|UKOIL/i.test(String(s || ''));
 /* 清單上的小標籤：只標跟平常不一樣的 */
+/* 勝敗：止盈＝勝、止損＝敗；手動出場看賺賠，賺＝勝、賠＝敗、剛好打平不算；保本不算 */
+const wlOf = r => { const s = r.f.result; if (s === '止盈') return 1; if (s === '止損') return -1; if (s !== '手動出場') return 0; let v = typeof pnlRaw === 'function' ? pnlRaw(r) : null; if (v === null) { const p = plOf(r.f, r.f.exit); v = p ? p.pct : null; } if (v === null) v = rrOf(r.f, 'realRR'); return v > 0 ? 1 : v < 0 ? -1 : 0; };
+const isWin = r => inRate(r) && wlOf(r) > 0, isLoss = r => inRate(r) && wlOf(r) < 0;
 const extraTags = r => r.type === 'ticket' ? [r.f.kind !== '合約' && r.f.kind, r.f.fund !== '本金' && r.f.fund].filter(Boolean) : [];
 const RES_CLS = { 止盈: 'r-tp', 止損: 'r-sl', 保本: 'r-be', 手動出場: 'r-man' }; // 出場結果的底色
 const SIDE_CLS = { 做多: 'sd-long', 做空: 'sd-short' }; // 做多做空的顏色，設定裡可以對調

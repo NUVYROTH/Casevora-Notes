@@ -40,7 +40,7 @@ const inS = (r, a, b) => { const d = stDate(r); return d && d >= a && d <= b; };
 const isDone = r => r.f.status === ST_DONE || !!r.f.result;
 /* 一段期間的數字 */
 function calc(recs) {
-  const T = recs.filter(r => r.type === 'ticket'), D = T.filter(isDone), win = D.filter(r => inRate(r) && r.f.result === '止盈').length, lose = D.filter(r => inRate(r) && r.f.result === '止損').length;
+  const T = recs.filter(r => r.type === 'ticket'), D = T.filter(isDone), win = D.filter(isWin).length, lose = D.filter(isLoss).length;
   const P = D.map(pnlOf).filter(v => v !== null), R = D.filter(inRate).map(r => rrOf(r.f, 'realRR')).filter(v => v !== null);
   return { live: recs.filter(r => r.type === 'live').length, cls: recs.filter(r => r.type === 'class').length, t: T.length, done: D.length, open: T.length - D.length, win, lose,
     rate: win + lose ? win / (win + lose) * 100 : null, pnl: P.length ? P.reduce((a, b) => a + b, 0) : null, avgR: R.length ? R.reduce((a, b) => a + b, 0) / R.length : null };
@@ -244,7 +244,7 @@ function buildXlsx(L, o, per) {
   const keys = [...new Set(L.map(r => dateOf(r) ? grpKey(o.grp, dateOf(r)) : '~'))].sort();
   const sum = keys.map(k => { const S = L.filter(r => (dateOf(r) ? grpKey(o.grp, dateOf(r)) : '~') === k), c = calc(S); return [S[0] && dateOf(S[0]) ? periodOf(S[0]) : '沒填日期', c.live, c.cls, c.t, c.done, c.win, c.lose, c.rate === null ? '' : Math.round(c.rate * 10) / 10, c.pnl ?? '', c.avgR === null ? '' : Math.round(c.avgR * 100) / 100]; });
   const ca = calc(L);
-  sheets.push({ name: '統計摘要', title: `交易學習Notes 統計摘要　期間：${per}　${g[0]}分類　製表日期：${showDate(ymd())}`, head: ['期間', '直播筆記', '上課筆記', '交易單', '已出場', '止盈', '止損', '勝率 %', '損益合計', '平均實際盈虧比 R'], w: [26, 10, 10, 10, 10, 8, 8, 10, 12, 16],
+  sheets.push({ name: '統計摘要', title: `交易學習Notes 統計摘要　期間：${per}　${g[0]}分類　製表日期：${showDate(ymd())}`, head: ['期間', '直播筆記', '上課筆記', '交易單', '已出場', '勝', '敗', '勝率 %', '損益合計', '平均實際盈虧比 R'], w: [26, 10, 10, 10, 10, 8, 8, 10, 12, 16],
     rows: [...sum, ['合計', ca.live, ca.cls, ca.t, ca.done, ca.win, ca.lose, ca.rate === null ? '' : Math.round(ca.rate * 10) / 10, ca.pnl ?? '', ca.avgR === null ? '' : Math.round(ca.avgR * 100) / 100]] });
   for (const m of Object.keys(MODULES)) {
     const S = L.filter(r => r.type === m); if (!S.length) continue;

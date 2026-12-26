@@ -1,12 +1,12 @@
 /* 首頁、清單、搜尋、備份、回收桶、設定、使用說明 */
 'use strict';
 const FLT = {};
-/* 開單勝率與盈虧比：盈虧比用每張單的實際盈虧比（R，虧損是負數），算平均與合計。開單勝率：本月、本季、今年，下面可以選年份看以前的。止盈 ÷（止盈＋止損），保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
+/* 開單勝率與盈虧比：盈虧比用每張單的實際盈虧比（R，虧損是負數），算平均與合計。開單勝率：本月、本季、今年，下面可以選年份看以前的。勝 ÷（勝＋敗）：止盈和賺錢的手動出場算勝，止損和賠錢的手動出場算敗，保本和沒填結果的不算；日期看出場日期，沒填就看進場日期 */
 let WIN_Y = 0, WIN_OPEN = false;
 const winDate = r => r.f.exitDate || r.f.date || '';
 function winOf(y, from = 1, to = 12) {
   const L = live('ticket').filter(r => { const d = winDate(r), m = +d.slice(5, 7); return +d.slice(0, 4) === y && m >= from && m <= to; });
-  const win = L.filter(r => inRate(r) && r.f.result === '止盈').length, lose = L.filter(r => inRate(r) && r.f.result === '止損').length;
+  const win = L.filter(r => isWin(r)).length, lose = L.filter(r => isLoss(r)).length;
   const R = L.filter(inRate).map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
   const P = L.filter(r => r.f.result || r.f.status === ST_DONE).map(pnlOf).filter(v => v !== null), u = Math.round(P.reduce((a, v) => a + v, 0) * 100) / 100;
   const uTxt = P.length ? `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U` : '—';
@@ -21,7 +21,7 @@ function winPanel() {
   return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2>
   <details ${WIN_OPEN ? 'open' : ''}><summary>📅 看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
   ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details>
-  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">賺多少 U 是這段期間已出場的單加起來（有填損益金額用損益金額，沒填就用本金和槓桿算）。勝率只算「止盈」「止損」。贈金、倉位券、理財不算勝率和盈虧比；贈金、倉位券賺的照算，虧損由平台承擔（算 0）。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
+  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">賺多少 U 是這段期間已出場的單加起來（有填損益金額用損益金額，沒填就用本金和槓桿算）。勝率：止盈和賺錢的手動出場算勝，止損和賠錢的手動出場算敗，保本不算。贈金、倉位券、理財不算勝率和盈虧比；贈金、倉位券賺的照算，虧損由平台承擔（算 0）。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
 }
 document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
@@ -64,7 +64,7 @@ function backupNote() {
 }
 const PAGES = {
   home() {
-    const all = live(), T = live('ticket'), done = T.filter(r => r.f.status === ST_DONE).length, todo = T.filter(r => r.f.status === STATUS[1]).length, win = T.filter(r => inRate(r) && r.f.result === '止盈').length, lose = T.filter(r => inRate(r) && r.f.result === '止損').length, late = T.filter(isOverdue).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1);
+    const all = live(), T = live('ticket'), done = T.filter(r => r.f.status === ST_DONE).length, todo = T.filter(r => r.f.status === STATUS[1]).length, win = T.filter(r => isWin(r)).length, lose = T.filter(r => isLoss(r)).length, late = T.filter(isOverdue).sort((a, b) => dueOf(a) < dueOf(b) ? -1 : 1);
     const top = L => [...L].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6), todos = live('live').flatMap(r => (r.todos || []).filter(t => !t.done).map(t => [r, t]));
     const stat = (n, l, h, c = '', i = '') => `<a href="${h}" class="${c}"><strong>${n}</strong><span>${l}</span><i aria-hidden="true">${i}</i></a>`;
     const list = (types, none) => { const L = all.filter(r => types.includes(r.type)); return L.length ? `<ul class="mini">${top(L).map(r => mini(r, 'createdAt')).join('')}</ul>` : `<p class="muted">${none}</p>`; };
