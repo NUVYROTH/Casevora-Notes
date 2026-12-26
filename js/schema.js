@@ -83,16 +83,16 @@ function plOf(f, price) {
   const cost = rate * lev * (1 + x / e) * keep; // 開倉＋平倉手續費占本金 %
   const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = raw;
   const gpct = (short ? e - x : x - e) / e * lev * 100; // 未扣手續費、對保證金的 %（跟 BingX 的收益率、預估盈虧一樣）
-  return { pct, gpct, lev, rate, net: m > 0 ? m * keep : null, pos: m > 0 ? m * keep * lev : null, u: m > 0 ? m * pct / 100 : null, gu: m > 0 ? m * keep * gpct / 100 : null, fee: m > 0 ? m * cost / 100 : null, wiped: raw <= -100 };
+  return { pct, gpct, lev, rate, net: m > 0 ? m * keep : null, pos: m > 0 ? m * keep * lev : null, u: m > 0 ? m * pct / 100 : null, gu: m > 0 ? m * keep * gpct / 100 : null, fee: m > 0 ? m * cost / 100 : null, ofee: m > 0 ? m * keep * lev * rate / 100 : null, wiped: raw <= -100 };
 }
 const plNum = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 function plLine(p) {
   if (!p) return '';
-  const w = p.gpct < 0 ? '虧' : '賺', sg = v => (v < 0 ? '−' : '+') + plNum(v);
-  return (p.gu === null ? `${w} ${plNum(p.gpct)}%，扣手續費後 ${sg(p.pct)}%` : `${w} ${plNum(p.gu)} U（${plNum(p.gpct)}%），扣手續費後 ${sg(p.u)} U`) + (p.wiped ? '，超過本金' : '');
+  const sg = v => (v < 0 ? '−' : '+') + plNum(v);
+  return (p.gu === null ? `交易所顯示 ${sg(p.gpct)}%・扣完手續費 ${sg(p.pct)}%` : `交易所顯示 ${sg(p.gu)} U（${sg(p.gpct)}%）・扣完手續費 ${sg(p.u)} U`) + (p.wiped ? '，超過本金' : '');
 }
 /* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
-const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `手續費 ${L[0].rate}%×2（開倉＋平倉）`; const v = [...new Set(L.map(p => p.fee).sort((a, b) => a - b).map(plNum))]; return `手續費約 ${v.join('～')} U（開倉＋平倉，交易所的預估盈虧沒扣這筆）`; };
+const feeLine = L => { if (!L.length) return ''; if (L[0].fee === null) return `手續費：倉位的 ${L[0].rate}%，開倉、平倉各扣一次`; const c = [...new Set(L.map(p => p.fee - p.ofee).sort((a, b) => a - b).map(plNum))]; return `手續費：開倉 ${plNum(L[0].ofee)} U，平倉約 ${c.join('～')} U（倉位的 ${L[0].rate}%，各扣一次）`; };
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
   if (k === 'plannedPL') {
@@ -100,7 +100,7 @@ function calcText(f, k) {
     const L = [['止盈', f.target], ['停損', f.stop]].map(([l, p]) => [l, plOf(f, p)]).filter(x => x[1]); if (!L.length) return '';
     const net = L[0][1].net;
     const p0 = L[0][1];
-    return [net ? (f.kind === '現貨' ? `實際買入 ${plNum(net)} U` : `實際保證金 ${plNum(net)} U（${plNum(p0.lev)} 倍，倉位約 ${plNum(Math.round(p0.pos))} U）`) : `用 ${plNum(p0.lev)} 倍算`, ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
+    return [net ? (f.kind === '現貨' ? `實際買入 ${plNum(net)} U` : `保證金 ${plNum(net)} U × ${plNum(p0.lev)} 倍 ＝ 倉位 ${plNum(Math.round(p0.pos * 100) / 100)} U（本金先扣開倉手續費，剩下的是保證金）`) : `用 ${plNum(p0.lev)} 倍算`, ...L.map(([l, p]) => `${l}：${plLine(p)}`), feeLine(L.map(x => x[1]))].filter(Boolean).join('\n');
   }
   if (k === 'realPL') { const p = hasPL(f) && plOf(f, f.exit); return p ? [plLine(p), feeLine([p])].filter(Boolean).join('\n') : ''; }
   return rrText(f, k);
