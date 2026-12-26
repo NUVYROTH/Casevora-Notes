@@ -7,7 +7,7 @@ const winDate = r => r.f.exitDate || r.f.date || '';
 function winOf(y, from = 1, to = 12) {
   const L = live('ticket').filter(r => { const d = winDate(r), m = +d.slice(5, 7); return +d.slice(0, 4) === y && m >= from && m <= to; });
   const win = L.filter(r => inRate(r) && r.f.result === '止盈').length, lose = L.filter(r => inRate(r) && r.f.result === '止損').length;
-  const R = L.map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
+  const R = L.filter(inRate).map(r => rrOf(r.f, 'realRR')).filter(v => v !== null), sum = R.reduce((a, v) => a + v, 0), rTxt = v => R.length ? `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R` : '—';
   const P = L.filter(r => r.f.result || r.f.status === ST_DONE).map(pnlOf).filter(v => v !== null), u = Math.round(P.reduce((a, v) => a + v, 0) * 100) / 100;
   const uTxt = P.length ? `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} U` : '—';
   return { win, lose, rate: win + lose ? Math.round(win / (win + lose) * 100) + '%' : '—', avg: rTxt(sum / R.length), sum: rTxt(sum), u: uTxt, uc: !P.length ? '' : u > 0 ? 'pos' : u < 0 ? 'neg' : '' };
@@ -21,7 +21,7 @@ function winPanel() {
   return `<section class="winrate" aria-label="勝率與盈虧比"><h2>🏆 我的勝率與盈虧比</h2>
   <details ${WIN_OPEN ? 'open' : ''}><summary>📅 看以前的月、季、年</summary><label>年份 <select data-winy>${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v} 年</option>`).join('')}</select></label>
   ${table('全年', row(`${y} 年`, winOf(y)))}${table('每季', [1, 2, 3, 4].map(i => row(`Q${i}（${i * 3 - 2}–${i * 3} 月）`, winOf(y, i * 3 - 2, i * 3))).join(''))}${table('每月', Array.from({ length: 12 }, (_, i) => row(`${i + 1} 月`, winOf(y, i + 1, i + 1))).join(''))}</details>
-  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">賺多少 U 是這段期間已出場的單加起來（有填損益金額用損益金額，沒填就用本金和槓桿算）。勝率只算「止盈」「止損」，贈金、倉位券、理財不算。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
+  <div class="wcards">${card(`本月（${m} 月）`, winOf(now, m, m))}${card(`本季（Q${q}）`, winOf(now, q * 3 - 2, q * 3))}${card(`今年（${now}）`, winOf(now))}</div><p class="muted">賺多少 U 是這段期間已出場的單加起來（有填損益金額用損益金額，沒填就用本金和槓桿算）。勝率只算「止盈」「止損」。贈金、倉位券、理財不算勝率和盈虧比；贈金、倉位券賺的照算，虧損由平台承擔（算 0）。盈虧比是有填進場、停損、出場價的單平均，虧損算負數；合計是全部加起來。</p></section>`;
 }
 document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
