@@ -15,7 +15,9 @@ async function quickTicket() {
     + (deleting ? '<button type="button" class="chip add" data-q="setupEdit">完成</button>' : '<button type="button" class="chip add" data-q="setupNew">＋ 新增常用</button>' + (CFG.setups.length ? '<button type="button" class="chip add" data-q="setupEdit">刪除常用</button>' : ''));
   const body = `<div class="qk">
     <div class="qrow"><span class="lab">商品</span><div class="setchips">${items.map(v => chip('item', v, v === last)).join('')}<input class="qother" name="other" placeholder="其他商品" aria-label="其他商品" maxlength="20"></div></div>
-    <div class="qrow qdir"><span class="lab">方向</span><div class="seg"><label><input type="radio" name="side" value="做多" checked><span>做多</span></label><label><input type="radio" name="side" value="做空"><span>做空</span></label></div>
+    <div class="qrow qdir qkind"><span class="lab">類型</span><div class="seg">${['合約', '現貨'].map((v, i) => `<label><input type="radio" name="kind" value="${v}" ${i ? '' : 'checked'}><span>${v}</span></label>`).join('')}</div></div>
+    <div class="qrow qdir qfund"><span class="lab">資金</span><div class="seg">${FUNDS.map((v, i) => `<label><input type="radio" name="fund" value="${v}" ${i ? '' : 'checked'}><span>${v}</span></label>`).join('')}</div></div>
+    <div class="qrow qdir"><span class="lab qside">方向</span><div class="seg"><label><input type="radio" name="side" value="做多" checked><span>做多</span></label><label><input type="radio" name="side" value="做空"><span>做空</span></label></div>
       <span class="lab">類別</span><select name="cat" aria-label="交易類別">${CFG.cats.ticket.map(c => `<option ${c === '日內' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
     <div class="qprice"><label>進場價<input name="entry" inputmode="decimal" autocomplete="off"></label><div class="qpx"><label>止盈價<input name="target" inputmode="decimal" autocomplete="off"></label>${pctHTML('target', '')}</div><div class="qpx"><label>停損價<input name="stop" inputmode="decimal" autocomplete="off"></label>${pctHTML('stop', '')}</div><div class="qlev"><span>槓桿倍數</span>${levHTML('name="lev"', defLev())}</div><label>本金（U）<input name="margin" inputmode="decimal" autocomplete="off" placeholder="選填"></label><div class="qlev"><span>手續費</span>${feeHTML('name="fee"', '')}</div></div>
     <p class="qpl muted small" aria-live="polite"></p>
@@ -27,8 +29,8 @@ async function quickTicket() {
   let chosen = items.includes(last) ? last : items[0];
   const res = await dialog({ title: '⚡ 快速開單', wide: true, body, buttons: [['open', '存好並打開完整單'], ['ok', '存好', 'pri']], onOpen(d) {
     const q = n => d.querySelector(`[name="${n}"]`), rr = d.querySelector('.qrr'), box = d.querySelector('.qshot'), th = d.querySelector('.qthumbs');
-    const calcRR = () => { const v = rrOf({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, side: d.querySelector('[name="side"]:checked').value }, 'plannedRR'); rr.textContent = v === null ? '填好三個價格會自動算盈虧比' : `計畫盈虧比 ${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; rr.classList.toggle('bad', v !== null && v < 0); };
-    const calcPL = () => { d.querySelector('.qpl').textContent = calcText({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, lev: q('lev').value, margin: q('margin').value, fee: d.querySelector('[name="fee"]:checked').value, side: d.querySelector('[name="side"]:checked').value }, 'plannedPL'); };
+    const calcRR = () => { const v = rrOf({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, side: d.querySelector('[name="side"]:checked').value, kind: d.querySelector('[name="kind"]:checked').value }, 'plannedRR'); rr.textContent = v === null ? '填好三個價格會自動算盈虧比' : `計畫盈虧比 ${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; rr.classList.toggle('bad', v !== null && v < 0); };
+    const calcPL = () => { d.querySelector('.qpl').textContent = calcText({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, lev: q('lev').value, margin: q('margin').value, fee: d.querySelector('[name="fee"]:checked').value, side: d.querySelector('[name="side"]:checked').value, kind: d.querySelector('[name="kind"]:checked').value }, 'plannedPL'); };
     d.addEventListener('input', calcRR); d.addEventListener('change', calcRR); d.addEventListener('input', calcPL); d.addEventListener('change', calcPL);
     const drawSetups = () => { d.querySelector('.qsetups').innerHTML = setups(); };
     d.addEventListener('click', async e => {
@@ -57,7 +59,7 @@ async function quickTicket() {
   const D = res.data, item = (D.other || '').trim() || chosen;
   const chosenSetups = CFG.setups.filter(s => picked.has(s));
   const r = newRecord('ticket');
-  Object.assign(r.f, { item, side: D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), lev: (D.lev || '').trim(), margin: (D.margin || '').trim(), fee: D.fee || '', setup: chosenSetups.join('、'), status: STATUS[1] });
+  Object.assign(r.f, { item, kind: D.kind, fund: D.fund, side: D.kind === '現貨' ? '做多' : D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), lev: (D.lev || '').trim(), margin: (D.margin || '').trim(), fee: D.fee || '', setup: chosenSetups.join('、'), status: STATUS[1] });
   if ((D.note || '').trim()) r.f.plan = `<p>${esc(D.note.trim())}</p>`;
   if (shots.length) { const got = await storeFiles(shots, true); if (got.length) r.files.files = got; }
   await saveRecord(r); toast(`已存好 ${r.f.no}${item ? ' ' + item : ''}`);

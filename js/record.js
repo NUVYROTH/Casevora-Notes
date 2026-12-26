@@ -28,7 +28,7 @@ function fieldHTML(f) {
     case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" class="chipval" aria-label="${esc(f.label)}" tabindex="-1">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
     case 'cat': return wrap(`<select ${nm} data-cat>${['', ...new Set([...CFG.cats[m], ...(v ? [v] : [])])].map(c => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(c || '尚未分類')}</option>`).join('')}<option value="__new">＋ 新增分類…</option></select>`);
     case 'status': return wrap(`<select ${nm} class="${STATUS_CLS[v] || ''}">${STATUS.map(s => `<option ${s === v ? 'selected' : ''}>${s}</option>`).join('')}</select>`);
-    case 'pick': return `<div class="fld"><span class="lab">${esc(f.label)}</span><div class="seg">${f.opts.map(o => `<label><input type="radio" name="p_${f.k}" ${nm} value="${o}" ${o === v ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
+    case 'pick': return `<div class="fld"><span class="lab">${esc(f.label)}</span><div class="seg">${f.opts.map(o => `<label><input type="radio" name="p_${f.k}" ${nm} value="${o}" ${o === (v || f.def) ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
     case 'files': return `<div class="fld full"><span class="lab">${esc(f.label)}</span>${groupHTML(r.files[f.k] || [], { key: 'files.' + f.k, cols: r.cols[f.k] || 3 })}</div>`;
     case 'todos': return `<div class="fld full" id="todos">${todosHTML()}</div>`;
     case 'trades': return `<div class="full" id="trades">${tradesHTML()}</div>`;
@@ -190,6 +190,12 @@ function setStatus(to) {
 /* 自動帶入：選止盈／止損／保本時的出場價、打到停損會賠多少、損益金額。自己改過的就不再蓋掉；清空會恢復自動 */
 const AUTO_KEYS = ['exit', 'risk', 'pnl'];
 function autoVal(f, k) {
+  if (f.kind === '理財') {
+    if (k !== 'pnl') return '';
+    // 理財收益 = 本金 × 年化 × 天數 ÷ 365；填了贖回（出場）日期才算
+    const days = f.date && f.exitDate ? Math.round((Date.parse(f.exitDate) - Date.parse(f.date)) / 864e5) : -1, x = num(f.margin) * num(f.apy) / 100 * days / 365;
+    return days >= 0 && x > 0 ? `+${plNum(x)} U` : '';
+  }
   if (k === 'exit') { const p = { 止盈: f.target, 止損: f.stop, 保本: f.entry }[f.result]; return p ? String(p).trim() : ''; }
   const p = num(f.margin) > 0 && plOf(f, k === 'risk' ? f.stop : f.exit);
   if (!p || p.u === null) return '';
@@ -234,8 +240,8 @@ document.addEventListener('click', async e => {
 /* 止盈、停損也可以填 %（跟 BingX 一樣：本金報酬率＝價格變動 % × 倍數，未扣手續費），和價格互相換算 */
 const pctSign = (side, k) => (side === '做空') === (k === 'target') ? -1 : 1;
 function pctOf(f, k) {
-  const e = num(f.entry), x = num(f[k]), lev = num(f.lev) > 0 ? num(f.lev) : 1; if (!(e > 0 && x > 0)) return '';
-  const side = f.side || (num(f.stop) > e ? '做空' : '做多');
+  const spot = f.kind === '現貨', e = num(f.entry), x = num(f[k]), lev = !spot && num(f.lev) > 0 ? num(f.lev) : 1; if (!(e > 0 && x > 0)) return '';
+  const side = spot ? '做多' : f.side || (num(f.stop) > e ? '做空' : '做多');
   return String(Math.round((x - e) / e * lev * pctSign(side, k) * 10000) / 100);
 }
 const pctHTML = (k, v) => `<span class="pctin"><input data-pct="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="或填 %" aria-label="${k === 'target' ? '獲利' : '虧損'} %"><b>%</b></span>`;
@@ -243,11 +249,12 @@ function pctBox(el) {
   const root = el.closest('.qk, .sheet'); if (!root) return null;
   const q = n => root.querySelector(`[name="${n}"], [data-path="f.${n}"]`);
   const side = () => root.querySelector('[name="side"]:checked, [data-path="f.side"]:checked')?.value || (q('side')?.tagName === 'SELECT' ? q('side').value : '');
-  return { root, q, side };
+  const spot = root.querySelector('[name="kind"]:checked, [data-path="f.kind"]:checked')?.value === '現貨';
+  return { root, q, side: spot ? () => '做多' : side, spot };
 }
 /* 由 % 算出價格，填進價格欄（會照常觸發儲存和試算） */
 function pctToPrice(i, warn) {
-  const B = pctBox(i), k = i.dataset.pct, e = num(B.q('entry').value), v = num(i.value), lev = num(B.q('lev').value) > 0 ? num(B.q('lev').value) : 1, side = B.side();
+  const B = pctBox(i), k = i.dataset.pct, e = num(B.q('entry').value), v = num(i.value), lev = !B.spot && num(B.q('lev').value) > 0 ? num(B.q('lev').value) : 1, side = B.side();
   if (!i.value.trim()) return;
   if (!(e > 0)) { if (warn) toast('先填進場價，才能用 % 換算價格', 'bad'); return; }
   if (!side) { if (warn) toast('先選方向（做多／做空），才能用 % 換算價格', 'bad'); return; }
@@ -261,14 +268,14 @@ function pctSync(e) {
   const t = e.target; if (!t.closest) return;
   if (t.dataset.pct) { t.dataset.own = '1'; return pctToPrice(t, e.type === 'change'); }
   const n = t.name || (t.dataset.path || '').replace('f.', ''), inLev = t.closest('.levbox');
-  if (!['entry', 'target', 'stop', 'lev', 'side'].includes(n) && !inLev) return;
+  if (!['entry', 'target', 'stop', 'lev', 'side', 'kind'].includes(n) && !inLev) return;
   const B = pctBox(t); if (!B) return;
   $$('[data-pct]', B.root).forEach(i => {
     const k = i.dataset.pct;
     if (n === k && !t.dataset.byPct) delete i.dataset.own;          // 自己打價格：% 改成跟著價格走
     if (i.dataset.own) { if (n !== k) pctToPrice(i); return; }     // 填過 %：進場價、倍數、方向改了，價格跟著 % 走
     const side = B.side();
-    i.value = pctOf({ entry: B.q('entry').value, [k]: B.q(k).value, stop: B.q('stop').value, lev: B.q('lev').value, side }, k);
+    i.value = pctOf({ entry: B.q('entry').value, [k]: B.q(k).value, stop: B.q('stop').value, lev: B.q('lev').value, side, kind: B.spot ? '現貨' : '' }, k);
   });
 }
 document.addEventListener('input', pctSync); document.addEventListener('change', pctSync);
@@ -287,7 +294,7 @@ document.addEventListener('input', e => {
 document.addEventListener('input', e => {
   if (!V || !e.target.closest('.rec')) return; const t = e.target, d = t.dataset;
   const ed = t.closest('.rich'); if (ed) { V.richDirty.add(ed); return dirty(); }
-  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value); if (iso === null) return; const [o, k] = slot(d.path); o[k] = iso; const pk = t.parentElement.querySelector('.datepick input'); if (pk) pk.value = iso; if (d.path === 'f.exitDate') keepExitDate(); if (d.path === 'f.date') renoTicket(V.rec); return dirty(); }
+  if (d.date !== undefined && d.path) { const iso = parseYmd(t.value); if (iso === null) return; const [o, k] = slot(d.path); o[k] = iso; const pk = t.parentElement.querySelector('.datepick input'); if (pk) pk.value = iso; if (d.path === 'f.exitDate') keepExitDate(); if (d.path === 'f.date') renoTicket(V.rec); autoFill(V.rec); return dirty(); }
   if (t.closest('.datepick')) { const box = t.closest('.datebox').querySelector('[data-date]'); if (t.value && box) { box.value = slashYmd(t.value); box.dispatchEvent(new Event('input', { bubbles: true })); } return; }
   if (d.path && t.type !== 'radio' && t.tagName !== 'SELECT') { const [o, k] = slot(d.path); o[k] = t.value; if (d.path === 'f.exit' && t.value.trim()) keepExitDate(); if (d.path === 'f.url') $('#yt').innerHTML = ytHTML(t.value); autoFill(V.rec); drawCalc(); return dirty(); }
   if (d.cap) { const it = groupItems(t.closest('.fgroup').dataset.group).find(x => x.id === d.cap); if (it) { it.caption = t.value; dirty(); } return; }
