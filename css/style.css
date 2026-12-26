@@ -537,3 +537,4 @@ details.pickbar:not([open]) .pkn{display:block;margin:0;font-size:.75rem}details
 .qpx{display:flex;gap:8px;align-items:flex-end;min-width:0}.qpx>label{flex:1;min-width:0;display:grid;gap:4px;font-weight:700;color:var(--ink)}
 .pctin{display:flex;align-items:center;gap:4px}.qpx .pctin{flex:none;width:112px}.pctin input{flex:1;min-width:0;width:100%}
 @media screen and (max-width:820px){.sheet .grid>.fld.fld:has([data-path="f.entry"]){grid-column:1/-1}}
+.chip.del{border-color:#c8372d;color:#c8372d}

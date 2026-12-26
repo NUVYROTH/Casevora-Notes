@@ -9,6 +9,10 @@ async function quickTicket() {
   const items = quickItems(), shots = [];
   const last = [...live('ticket')].sort((a, b) => b.createdAt - a.createdAt).map(r => (r.f.item || '').trim()).find(Boolean) || items[0];
   const chip = (act, v, on = false) => `<button type="button" class="chip ${on ? 'on' : ''}" data-q="${act}" data-val="${esc(v)}" aria-pressed="${on}">${esc(v)}</button>`;
+  /* 進場依據：選好的項目、是不是在刪除模式 */
+  const picked = new Set(); let deleting = false;
+  const setups = () => CFG.setups.map(s => deleting ? `<button type="button" class="chip del" data-q="setupDel" data-val="${esc(s)}" aria-label="刪除常用 ${esc(s)}">${esc(s)} ×</button>` : chip('setup', s, picked.has(s))).join('')
+    + (deleting ? '<button type="button" class="chip add" data-q="setupEdit">完成</button>' : '<button type="button" class="chip add" data-q="setupNew">＋ 新增常用</button>' + (CFG.setups.length ? '<button type="button" class="chip add" data-q="setupEdit">刪除常用</button>' : ''));
   const body = `<div class="qk">
     <div class="qrow"><span class="lab">商品</span><div class="setchips">${items.map(v => chip('item', v, v === last)).join('')}<input class="qother" name="other" placeholder="其他商品" aria-label="其他商品" maxlength="20"></div></div>
     <div class="qrow qdir"><span class="lab">方向</span><div class="seg"><label><input type="radio" name="side" value="做多" checked><span>做多</span></label><label><input type="radio" name="side" value="做空"><span>做空</span></label></div>
@@ -16,7 +20,7 @@ async function quickTicket() {
     <div class="qprice"><label>進場價<input name="entry" inputmode="decimal" autocomplete="off"></label><div class="qpx"><label>止盈價<input name="target" inputmode="decimal" autocomplete="off"></label>${pctHTML('target', '')}</div><div class="qpx"><label>停損價<input name="stop" inputmode="decimal" autocomplete="off"></label>${pctHTML('stop', '')}</div><div class="qlev"><span>槓桿倍數</span>${levHTML('name="lev"', defLev())}</div><label>本金（U）<input name="margin" inputmode="decimal" autocomplete="off" placeholder="選填"></label><div class="qlev"><span>手續費</span>${feeHTML('name="fee"', '')}</div></div>
     <p class="qpl muted small" aria-live="polite"></p>
     <p class="qrr muted small" aria-live="polite">填好三個價格會自動算盈虧比</p>
-    <div class="qrow"><span class="lab">進場依據</span><div class="setchips">${CFG.setups.map(s => chip('setup', s)).join('')}</div></div>
+    <div class="qrow"><span class="lab">進場依據</span><div class="setchips qsetups">${setups()}</div></div>
     <div class="qshot" tabindex="0" role="button" aria-label="進場截圖：點一下再按 Ctrl+V 貼上，或點兩下選檔案"><span class="muted">📋 進場截圖：點一下這裡再按 <b>Ctrl+V</b> 貼上（點兩下可以選檔案）</span><div class="qthumbs"></div></div>
     <label class="qnote">一句話想法（選填）<input name="note" maxlength="200" placeholder="例：15m CISD 後回到 FVG 進場"></label>
   </div>`;
@@ -26,10 +30,19 @@ async function quickTicket() {
     const calcRR = () => { const v = rrOf({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, side: d.querySelector('[name="side"]:checked').value }, 'plannedRR'); rr.textContent = v === null ? '填好三個價格會自動算盈虧比' : `計畫盈虧比 ${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} R`; rr.classList.toggle('bad', v !== null && v < 0); };
     const calcPL = () => { d.querySelector('.qpl').textContent = calcText({ entry: q('entry').value, stop: q('stop').value, target: q('target').value, lev: q('lev').value, margin: q('margin').value, fee: d.querySelector('[name="fee"]:checked').value, side: d.querySelector('[name="side"]:checked').value }, 'plannedPL'); };
     d.addEventListener('input', calcRR); d.addEventListener('change', calcRR); d.addEventListener('input', calcPL); d.addEventListener('change', calcPL);
-    d.addEventListener('click', e => {
+    const drawSetups = () => { d.querySelector('.qsetups').innerHTML = setups(); };
+    d.addEventListener('click', async e => {
       const b = e.target.closest('[data-q]'); if (!b) return;
+      if (b.dataset.q === 'setupEdit') { deleting = !deleting; return drawSetups(); }
+      if (b.dataset.q === 'setupDel') { const t = b.dataset.val; CFG.setups = CFG.setups.filter(s => s !== t); picked.delete(t); if (!CFG.setups.length) deleting = false; await saveCfg(); drawSetups(); return toast(`已移除常用「${t}」`); }
+      if (b.dataset.q === 'setupNew') {
+        const { v, data } = await dialog({ title: '新增常用進場依據', body: '<label>名稱<input name="t" maxlength="30" placeholder="例：OTE 回撤" autofocus></label>', buttons: [['ok', '新增並選取', 'pri']] });
+        const t = (data.t || '').replace(/[,，、\n]/g, ' ').trim(); if (v !== 'ok' || !t) return;
+        if (!CFG.setups.includes(t)) { CFG.setups.push(t); await saveCfg(); }
+        picked.add(t); return drawSetups();
+      }
       if (b.dataset.q === 'item') { chosen = b.dataset.val; q('other').value = ''; d.querySelectorAll('[data-q="item"]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }
-      else { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }
+      else { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); picked[b.classList.contains('on') ? 'add' : 'delete'](b.dataset.val); }
     });
     q('other').addEventListener('input', () => { if (q('other').value.trim()) d.querySelectorAll('[data-q="item"]').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
     const addShots = list => { for (const f of list) { if (!isImg(f) || shots.length >= 6) continue; shots.push(f); const im = document.createElement('img'); im.src = URL.createObjectURL(f); im.alt = '進場截圖'; th.append(im); } };
@@ -42,9 +55,9 @@ async function quickTicket() {
   $$('.qthumbs img', res.el).forEach(i => URL.revokeObjectURL(i.src));
   if (res.v !== 'ok' && res.v !== 'open') return;
   const D = res.data, item = (D.other || '').trim() || chosen;
-  const setups = $$('[data-q="setup"].on', res.el).map(b => b.dataset.val);
+  const chosenSetups = CFG.setups.filter(s => picked.has(s));
   const r = newRecord('ticket');
-  Object.assign(r.f, { item, side: D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), lev: (D.lev || '').trim(), margin: (D.margin || '').trim(), fee: D.fee || '', setup: setups.join('、'), status: STATUS[1] });
+  Object.assign(r.f, { item, side: D.side, cat: D.cat, entry: (D.entry || '').trim(), stop: (D.stop || '').trim(), target: (D.target || '').trim(), lev: (D.lev || '').trim(), margin: (D.margin || '').trim(), fee: D.fee || '', setup: chosenSetups.join('、'), status: STATUS[1] });
   if ((D.note || '').trim()) r.f.plan = `<p>${esc(D.note.trim())}</p>`;
   if (shots.length) { const got = await storeFiles(shots, true); if (got.length) r.files.files = got; }
   await saveRecord(r); toast(`已存好 ${r.f.no}${item ? ' ' + item : ''}`);
