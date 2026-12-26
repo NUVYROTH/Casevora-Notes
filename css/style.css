@@ -568,3 +568,6 @@ table.stdl:not(.tk) td.nm{white-space:normal;width:55%}
 .funds>summary{font-weight:700}.funds>summary .muted{font-weight:400;font-size:.85rem}.funds>.btn{margin:8px 0}.funds td.fnote{white-space:normal}
 @media screen and (max-width:820px){details.filters.funds:not([open]){display:block;width:auto}}
 .qk:has([name="fund"][value="倉位券"]:checked) .qprice>:has([name="fee"]),.sheet:has([data-path="f.fund"][value="倉位券"]:checked) .grid>:has([data-path="f.fee"]){display:none}
+
+/* 清單上幣種右邊的盈虧 */
+.row .rpl{margin-left:10px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.row .rpl.pos{color:#1b8a4a}.row .rpl.neg{color:#c8372d}.row .rpl.zero{color:var(--soft)}
