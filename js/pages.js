@@ -25,6 +25,33 @@ function winPanel() {
 }
 document.addEventListener('change', e => { if (!e.target.matches('[data-winy]')) return; WIN_Y = +e.target.value; WIN_OPEN = true; e.target.closest('.winrate').outerHTML = winPanel(); });
 document.addEventListener('toggle', e => { if (e.target.closest?.('.winrate')) WIN_OPEN = e.target.open; }, true);
+/* 本金紀錄：匯入（出金是匯出）交易所的錢，和勝率分開記 */
+let FUND_OPEN = false;
+const uFmt = v => v.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+function fundPanel() {
+  const L = [...CFG.funds].sort((a, b) => b.date.localeCompare(a.date)), sum = out => Math.round(L.filter(x => x.out === out).reduce((a, x) => a + x.amt, 0) * 100) / 100;
+  const inn = sum(false), out = sum(true);
+  return `<details class="filters funds" ${FUND_OPEN ? 'open' : ''}><summary>💰 本金紀錄<span class="muted">　累計匯入 <b>${uFmt(inn)}</b> U${out ? `，匯出 <b>${uFmt(out)}</b> U` : ''}</span></summary>
+  <button type="button" class="btn pri" data-act="fundAdd">＋ 記一筆</button>
+  ${L.length ? `<div class="tscroll"><table class="stdl"><thead><tr><th>日期</th><th>類別</th><th class="num">金額（U）</th><th>備註</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td>${showDate(x.date)}</td><td>${x.out ? '匯出' : '匯入'}</td><td class="num ${x.out ? 'down' : 'up'}">${x.out ? '−' : '+'}${uFmt(x.amt)}</td><td class="fnote">${esc(x.note)}</td><td><button type="button" class="link" data-act="fundDel" data-id="${esc(x.id)}">刪除</button></td></tr>`).join('')}</tbody></table></div>
+  <p class="muted small">淨投入（匯入－匯出）：<b>${uFmt(Math.round((inn - out) * 100) / 100)} U</b></p>` : '<p class="muted small">還沒有紀錄。每次把錢匯進交易所，按「＋ 記一筆」。</p>'}</details>`;
+}
+const drawFunds = () => { const el = $('.funds'); if (el) el.outerHTML = fundPanel(); };
+document.addEventListener('toggle', e => { if (e.target.classList?.contains('funds')) FUND_OPEN = e.target.open; }, true);
+Object.assign(ACT, {
+  async fundAdd() {
+    const { v, data } = await dialog({ title: '記一筆本金', body: `<div class="seg"><label><input type="radio" name="dir" value="in" checked><span>匯入</span></label><label><input type="radio" name="dir" value="out"><span>匯出</span></label></div><label>金額（U）<input name="amt" inputmode="decimal" autocomplete="off" autofocus></label><label>日期<input name="date" type="date" value="${ymd()}"></label><label>備註（選填）<input name="note" maxlength="60" placeholder="例：台幣買 USDT"></label>`, buttons: [['ok', '存好', 'pri']] });
+    if (v !== 'ok') return;
+    const amt = parseFloat(String(data.amt || '').normalize('NFKC').replace(/[,\s]/g, ''));
+    if (!(amt > 0)) return toast('金額要填大於 0 的數字', 'bad');
+    CFG.funds.push({ id: uid('m'), date: data.date || ymd(), out: data.dir === 'out', amt, note: (data.note || '').trim() });
+    FUND_OPEN = true; CFG.lastChange = Date.now(); await saveCfg(); drawFunds(); toast('已記下');
+  },
+  async fundDel(b) {
+    const x = CFG.funds.find(f => f.id === b.dataset.id); if (!x || !await confirmDlg('刪除這筆本金紀錄？', `${showDate(x.date)} ${x.out ? '匯出' : '匯入'} ${uFmt(x.amt)} U`, '刪除')) return;
+    CFG.funds = CFG.funds.filter(f => f !== x); CFG.lastChange = Date.now(); await saveCfg(); drawFunds();
+  }
+});
 const badge = r => r.type === 'ticket' ? `<span class="st ${STATUS_CLS[r.f.status]}">${esc(r.f.status)}</span>${isOverdue(r) ? '<span class="st s-late">逾期</span>' : ''}` : '';
 const mini = (r, k) => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${esc(titleOf(r))}</span>${badge(r)}<time>${showDT(r[k]).slice(5)}</time></a></li>`;
 const head = (icon, t, right = '') => `<div class="ph"><h1><span aria-hidden="true">${icon}</span> ${t}</h1><div class="btns">${right}${zoomBox()}</div></div>` + (['首頁', '直播重點', '上課重點', '開單紀錄', '資料與備份'].includes(t) ? importantBar() : '');
@@ -52,7 +79,7 @@ const PAGES = {
     if (qs.has('st')) { Object.assign(f, { q: '', cat: '', tag: '', y: '', mo: '', d: '', unit: '', owner: '', st: qs.get('st') }); }
     const all = live(m), opt = (vals, cur, any) => `<option value="">${any}</option>` + [...new Set([...vals, ...(cur ? [cur] : [])].filter(Boolean))].map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const uniq = k => all.map(r => r.f[k]), n = s => s === '逾期' ? all.filter(isOverdue).length : s === '未結案' ? all.filter(r => r.f.status !== '已結案').length : all.filter(r => r.f.status === s).length;
-    return head(M.icon, M.name, m === 'ticket' ? '' : newBtn(m)) + (m === 'ticket' ? winPanel() : '') + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chiprow"><div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div><div class="btns chipact"><button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>${newBtn(m)}</div></div>` : ''}
+    return head(M.icon, M.name, m === 'ticket' ? '' : newBtn(m)) + (m === 'ticket' ? winPanel() + fundPanel() : '') + `<div id="lst" data-m="${m}">${m === 'ticket' ? `<div class="chiprow"><div class="chips" role="group" aria-label="依狀態篩選">${['', ...STATUS].map(s => `<button data-act="chip" data-v="${s}" class="${f.st === s ? 'on' : ''}">${s || '全部'} ${s ? n(s) : all.length}</button>`).join('')}</div><div class="btns chipact"><button type="button" class="btn quickbtn" data-act="quickTicket">⚡ 快速開單</button>${newBtn(m)}</div></div>` : ''}
     <details class="filters" ${innerWidth > 900 || f.cat || f.tag || f.y || f.mo || f.d || f.unit || f.owner ? 'open' : ''}><summary>篩選與排序</summary><div class="fbar"><input data-f="q" type="search" value="${esc(f.q)}" placeholder="${m === 'ticket' ? '交易編號、商品或關鍵字' : '關鍵字'}" aria-label="關鍵字"><select data-f="cat" aria-label="分類">${opt([...CFG.cats[m], ...uniq('cat')], f.cat, m === 'ticket' ? '所有類別' : '所有分類')}</select>
     ${m === 'ticket' ? `<select data-f="unit" aria-label="商品">${opt(uniq('item'), f.unit, '所有商品')}</select><select data-f="owner" aria-label="結果">${opt([...RESULTS, ...uniq('result')], f.owner, '所有結果')}</select>` : ''}<select data-f="tag" aria-label="標籤">${opt(all.flatMap(r => r.tags), f.tag, '所有標籤')}</select>
     ${ymdSelects(f, 'f', M.dateLabel, yearList(all))}

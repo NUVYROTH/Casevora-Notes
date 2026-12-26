@@ -77,6 +77,10 @@ async function applyBackup(b, mode) {
   });
   if (b.settings && typeof b.settings === 'object') {
     const s = b.settings;
+    if (Array.isArray(s.funds)) {
+      const got = s.funds.filter(x => x && typeof x.id === 'string' && +x.amt > 0).map(x => ({ id: x.id, date: String(x.date || ''), out: !!x.out, amt: +x.amt, note: String(x.note || '') }));
+      CFG.funds = [...new Map([...(mode === 'replace' ? [] : CFG.funds), ...got].map(x => [x.id, x])).values()];
+    }
     for (const m in DEFAULT_CATS) if (Array.isArray(s.cats?.[m])) CFG.cats[m] = [...new Set([...(mode === 'replace' ? [] : CFG.cats[m]), ...s.cats[m].filter(x => typeof x === 'string')])];
     if (mode === 'replace') { for (const k of ['ticketPrefix', 'userName', 'aiUrl', 'assets', 'terms', 'sideColor', 'defLev']) if (typeof s[k] === 'string') CFG[k] = s[k]; if (typeof s.compress === 'boolean') CFG.compress = s.compress; if (Array.isArray(s.speakers)) CFG.speakers = s.speakers.filter(x => typeof x === 'string').slice(0, 60); if (Array.isArray(s.hosts)) CFG.hosts = s.hosts.filter(x => typeof x === 'string').slice(0, 60); if (Array.isArray(s.setups)) CFG.setups = s.setups.filter(x => typeof x === 'string').slice(0, 60); if (['s', 'm', 'l', 'xl'].includes(s.fontSize)) CFG.fontSize = s.fontSize; }
   }
