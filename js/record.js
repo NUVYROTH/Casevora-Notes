@@ -22,6 +22,7 @@ function fieldHTML(f) {
   if (f.lev) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${levHTML(nm, v)}</div>`;
   if (f.type === 'date') return wrap(dateBox(nm, v));
   if (f.feePick) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${feeHTML(`name="p_fee" ${nm}`, v)}</div>`;
+  if (m === 'ticket' && (f.k === 'target' || f.k === 'stop')) return `<div class="fld"><div class="qpx"><label><span class="lab">${esc(f.label)}</span><input type="text" inputmode="decimal" ${nm} value="${esc(v)}"></label>${pctHTML(f.k, pctOf(r.f, f.k))}</div></div>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
     case 'area': return f.chips ? `<div class="fld full"><span class="lab">${esc(f.label)}</span><div class="setchips" role="group" aria-label="常用${esc(f.label)}">${setupChips(v)}</div><textarea ${nm} rows="2" class="chipval" aria-label="${esc(f.label)}" tabindex="-1">${esc(v)}</textarea></div>` : wrap(`<textarea ${nm} rows="3">${esc(v)}</textarea>`);
@@ -230,6 +231,47 @@ document.addEventListener('click', async e => {
   const b = e.target.closest?.('[data-lev]'); if (!b) return; const n = b.closest('.levbox').querySelector('.levnum input');
   n.value = b.dataset.lev; n.dispatchEvent(new Event('input', { bubbles: true }));
 });
+/* 止盈、停損也可以填 %（跟 BingX 一樣：本金報酬率＝價格變動 % × 倍數，未扣手續費），和價格互相換算 */
+const pctSign = (side, k) => (side === '做空') === (k === 'target') ? -1 : 1;
+function pctOf(f, k) {
+  const e = num(f.entry), x = num(f[k]), lev = num(f.lev) > 0 ? num(f.lev) : 1; if (!(e > 0 && x > 0)) return '';
+  const side = f.side || (num(f.stop) > e ? '做空' : '做多');
+  return String(Math.round((x - e) / e * lev * pctSign(side, k) * 10000) / 100);
+}
+const pctHTML = (k, v) => `<span class="pctin"><input data-pct="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="或填 %" aria-label="${k === 'target' ? '獲利' : '虧損'} %"><b>%</b></span>`;
+function pctBox(el) {
+  const root = el.closest('.qk, .sheet'); if (!root) return null;
+  const q = n => root.querySelector(`[name="${n}"], [data-path="f.${n}"]`);
+  const side = () => root.querySelector('[name="side"]:checked, [data-path="f.side"]:checked')?.value || (q('side')?.tagName === 'SELECT' ? q('side').value : '');
+  return { root, q, side };
+}
+/* 由 % 算出價格，填進價格欄（會照常觸發儲存和試算） */
+function pctToPrice(i, warn) {
+  const B = pctBox(i), k = i.dataset.pct, e = num(B.q('entry').value), v = num(i.value), lev = num(B.q('lev').value) > 0 ? num(B.q('lev').value) : 1, side = B.side();
+  if (!i.value.trim()) return;
+  if (!(e > 0)) { if (warn) toast('先填進場價，才能用 % 換算價格', 'bad'); return; }
+  if (!side) { if (warn) toast('先選方向（做多／做空），才能用 % 換算價格', 'bad'); return; }
+  if (!(v > 0)) return;
+  const x = e * (1 + pctSign(side, k) * v / 100 / lev); if (!(x > 0)) return;
+  const d = Math.min(8, Math.max(2, (String(B.q('entry').value).split('.')[1] || '').trim().length + 2)), out = String(+x.toFixed(d));
+  const p = B.q(k); if (p.value === out) return;
+  p.value = out; p.dataset.byPct = '1'; p.dispatchEvent(new Event('input', { bubbles: true })); delete p.dataset.byPct;
+}
+function pctSync(e) {
+  const t = e.target; if (!t.closest) return;
+  if (t.dataset.pct) { t.dataset.own = '1'; return pctToPrice(t, e.type === 'change'); }
+  const n = t.name || (t.dataset.path || '').replace('f.', ''), inLev = t.closest('.levbox');
+  if (!['entry', 'target', 'stop', 'lev', 'side'].includes(n) && !inLev) return;
+  const B = pctBox(t); if (!B) return;
+  $$('[data-pct]', B.root).forEach(i => {
+    const k = i.dataset.pct;
+    if (n === k && !t.dataset.byPct) delete i.dataset.own;          // 自己打價格：% 改成跟著價格走
+    if (i.dataset.own) { if (n !== k) pctToPrice(i); return; }     // 填過 %：進場價、倍數、方向改了，價格跟著 % 走
+    const side = B.side();
+    i.value = pctOf({ entry: B.q('entry').value, [k]: B.q(k).value, stop: B.q('stop').value, lev: B.q('lev').value, side }, k);
+  });
+}
+document.addEventListener('input', pctSync); document.addEventListener('change', pctSync);
 /* 手續費：用選的。市價 0.05%（預設）、限價 0.02%（BingX 合約一般會員） */
 const feeHTML = (attr, v) => {
   const x = String(v || '').trim() ? num(v) : .05, L = [['0.05', '市價 0.05%'], ['0.02', '限價 0.02%']];
