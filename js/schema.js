@@ -8,6 +8,10 @@ const RESULTS = ['止盈', '止損', '保本', '手動出場'];
 const KINDS = ['合約', '現貨', '理財'], FUNDS = ['本金', '贈金', '倉位券'];
 /* 勝率只算用自己本金做的交易：贈金、倉位券和理財不算 */
 const inRate = r => r.f.kind !== '理財' && r.f.fund !== '贈金' && r.f.fund !== '倉位券';
+/* BingX 的贈金、倉位券：賺的歸自己，虧的由平台承擔（自己虧 0）；倉位券不收手續費 */
+const isFree = f => f.fund === '贈金' || f.fund === '倉位券';
+/* 黃金、白銀、原油在 BingX 不收手續費（使用者的實際情況）：沒自己選手續費時用 0 */
+const noFeeItem = s => /黃金|白銀|原油|XAU|XAG|GOLD|SILVER|WTI|BRENT|USOIL|UKOIL/i.test(String(s || ''));
 /* 清單上的小標籤：只標跟平常不一樣的 */
 const extraTags = r => r.type === 'ticket' ? [r.f.kind !== '合約' && r.f.kind, r.f.fund !== '本金' && r.f.fund].filter(Boolean) : [];
 const RES_CLS = { 止盈: 'r-tp', 止損: 'r-sl', 保本: 'r-be', 手動出場: 'r-man' }; // 出場結果的底色
@@ -79,20 +83,22 @@ const rrText = (f, k) => { const v = rrOf(f, k); return v === null ? '' : `${v >
 function plOf(f, price) {
   const e = num(f.entry), x = num(price), s = num(f.stop); if (!(e > 0 && x > 0)) return null;
   const spot = f.kind === '現貨', short = !spot && (f.side === '做空' || (f.side !== '做多' && s > e)), lev = !spot && num(f.lev) > 0 ? num(f.lev) : 1, m = num(f.margin);
-  const rate = spot ? .1 : String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : .05, keep = 1 / (1 + rate * lev / 100); // 開倉手續費從本金扣，剩下的才是保證金（例：5 U、100 倍 → 4.76 U）
+  const rate = f.fund === '倉位券' ? 0 : spot ? .1 : String(f.fee ?? '').trim() && num(f.fee) >= 0 && num(f.fee) < 10 ? num(f.fee) : noFeeItem(f.item) ? 0 : .05, keep = 1 / (1 + rate * lev / 100); // 開倉手續費從本金扣，剩下的才是保證金（例：5 U、100 倍 → 4.76 U）
   const cost = rate * lev * (1 + x / e) * keep; // 開倉＋平倉手續費占本金 %
   const raw = (short ? e - x : x - e) / e * lev * 100 * keep - cost, pct = raw;
   const gpct = (short ? e - x : x - e) / e * lev * 100; // 未扣手續費、對保證金的 %（跟 BingX 的收益率、預估盈虧一樣）
+  if (isFree(f) && pct < 0) return { pct: 0, gpct: 0, lev, rate, borne: true, net: m > 0 ? m * keep : null, pos: m > 0 ? m * keep * lev : null, u: m > 0 ? 0 : null, gu: m > 0 ? 0 : null, fee: m > 0 ? 0 : null, ofee: m > 0 ? 0 : null, wiped: false };
   return { pct, gpct, lev, rate, net: m > 0 ? m * keep : null, pos: m > 0 ? m * keep * lev : null, u: m > 0 ? m * pct / 100 : null, gu: m > 0 ? m * keep * gpct / 100 : null, fee: m > 0 ? m * cost / 100 : null, ofee: m > 0 ? m * keep * lev * rate / 100 : null, wiped: raw <= -100 };
 }
 const plNum = v => Math.abs(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 function plLine(p) {
   if (!p) return '';
+  if (p.borne) return '虧損由平台承擔，你虧 0 U';
   const sg = v => (v < 0 ? '−' : '+') + plNum(v);
   return p.gu === null ? `${sg(p.gpct)}%` : `${sg(p.gu)} U`;
 }
 /* 手續費單獨一行，賺賠那幾行才不會擠在一起 */
-const feeLine = L => { if (!L.length || L[0].fee === null) return ''; const v = [...new Set(L.map(p => p.fee).sort((a, b) => a - b).map(plNum))]; return `手續費約 ${v.join('～')} U`; };
+const feeLine = L => { L = L.filter(p => !p.borne); if (!L.length) return ''; if (!L[0].rate) return '不收手續費'; if (L[0].fee === null) return ''; const v = [...new Set(L.map(p => p.fee).sort((a, b) => a - b).map(plNum))]; return `手續費約 ${v.join('～')} U`; };
 const hasPL = f => num(f.lev) > 0 || num(f.margin) > 0;
 function calcText(f, k) {
   if (k === 'plannedPL') {

@@ -21,7 +21,7 @@ function fieldHTML(f) {
   const r = V.rec, m = r.type, v = r.f[f.k] || (f.k === 'exitDate' ? ymd() : ''), nm = `data-path="f.${f.k}"`, wrap = i => `<label class="fld ${f.full ? 'full' : ''}"><span class="lab">${esc(f.label)}</span>${i}</label>`;
   if (f.lev) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${levHTML(nm, v)}</div>`;
   if (f.type === 'date') return wrap(dateBox(nm, v));
-  if (f.feePick) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${feeHTML(`name="p_fee" ${nm}`, v)}</div>`;
+  if (f.feePick) return `<div class="fld"><span class="lab">${esc(f.label)}</span>${feeHTML(`name="p_fee" ${nm}`, v, r.f.item)}</div>`;
   if (m === 'ticket' && (f.k === 'target' || f.k === 'stop')) return `<div class="fld"><div class="qpx"><label><span class="lab">${esc(f.label)}</span><input type="text" inputmode="decimal" ${nm} value="${esc(v)}"></label>${pctHTML(f.k, pctOf(r.f, f.k))}</div></div>`;
   switch (f.type) {
     case 'rich': return richHTML('f.' + f.k, f, v);
@@ -283,15 +283,22 @@ function pctSync(e) {
 }
 document.addEventListener('input', pctSync); document.addEventListener('change', pctSync);
 /* 手續費：用選的。市價 0.05%（預設）、限價 0.02%（BingX 合約一般會員） */
-const feeHTML = (attr, v) => {
-  const x = String(v || '').trim() ? num(v) : .05, L = [['0.05', '市價 0.05%'], ['0.02', '限價 0.02%']];
-  if (x !== .05 && x !== .02) L.push([String(v), `自訂 ${v}%`]);
+const feeHTML = (attr, v, item = '') => {
+  const x = String(v || '').trim() ? num(v) : noFeeItem(item) ? 0 : .05, L = [['0.05', '市價 0.05%'], ['0.02', '限價 0.02%'], ['0', '免手續費']];
+  if (x !== .05 && x !== .02 && x !== 0) L.push([String(v), `自訂 ${v}%`]);
   return `<div class="seg feeseg">${L.map(([k, t]) => `<label><input type="radio" ${attr} value="${esc(k)}" ${num(k) === x ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 };
 document.addEventListener('input', e => {
   const box = e.target.closest?.('.levbox'); if (!box) return; const r = box.querySelector('.levrange'), n = box.querySelector('.levnum input');
   if (e.target === r) { const raw = 1000 ** (r.value / 1000), v = LEV_SNAP.reduce((a, b) => Math.abs(Math.log(b / raw)) < Math.abs(Math.log(a / raw)) ? b : a); if (n.value !== String(v)) { n.value = String(v); n.dispatchEvent(new Event('input', { bubbles: true })); } } else r.value = levPos(n.value);
   const o = box.querySelector('.levodd'), w = levOdd(n.value); if (o) { o.textContent = w; o.hidden = !w; } levOn(box, n.value);
+});
+
+/* 交易單改商品時，沒自己選過手續費就跟著商品走 */
+document.addEventListener('input', e => {
+  if (e.target.dataset?.path !== 'f.item' || !V || String(V.rec.f.fee || '').trim()) return;
+  const i = $(`[data-path="f.fee"][value="${noFeeItem(e.target.value) ? '0' : '0.05'}"]`); if (i) i.checked = true;
+  setTimeout(() => { if (V) { autoFill(V.rec); drawCalc(); } });
 });
 
 /* ---- 輸入事件 ---- */
