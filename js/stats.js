@@ -93,6 +93,17 @@ function pnlChart(B, vals, name = '損益', empty = '這段期間沒有填「損
 }
 const typeIc = r => MODULES[r.type].icon;
 const recLi = r => `<li><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span><span class="t">${typeIc(r)} ${esc(titleOf(r))}</span>${badge(r)}${r.type === 'ticket' && r.f.result ? `<span class="muted"><span class="rtag ${RES_CLS[r.f.result] || ''}">${esc(r.f.result)}</span>${pnlOf(r) !== null ? ' ' + (pnlOf(r) > 0 ? '+' : '') + stN(pnlOf(r)) : ''}</span>` : ''}<time>${showDate(dateOf(r)).slice(5)}</time></a></li>`;
+/* 點開的清單：有欄位標題、上下對齊的表格 */
+function recTable(L) {
+  const tk = L.every(r => r.type === 'ticket');
+  const name = r => `<td class="nm"><a href="#/${r.type}/${r.id}"><span class="dot m-${r.type}"></span>${esc(titleOf(r))}</a></td>`;
+  const day = r => `<td>${showDate(dateOf(r)).slice(5)}</td>`;
+  const row = r => { if (!tk) return `<tr>${name(r)}<td>${esc(r.f.cat || '—')}</td>${day(r)}</tr>`;
+    const n = pnlOf(r);
+    return `<tr>${name(r)}<td>${badge(r)}</td><td>${r.f.result ? `<span class="rtag ${RES_CLS[r.f.result] || ''}">${esc(r.f.result)}</span>` : '—'}</td><td class="num ${n > 0 ? 'up' : n < 0 ? 'down' : ''}">${n === null ? '—' : (n > 0 ? '+' : '') + stN(n)}</td>${day(r)}</tr>`; };
+  const heads = tk ? ['商品', '狀態', '結果', '損益', '日期'] : ['標題', '分類', '日期'];
+  return `<div class="tscroll"><table class="stdl ${tk ? 'tk' : ''}"><thead><tr>${heads.map(h => `<th ${h === '損益' ? 'class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`;
+}
 
 function periodBar() {
   const v = STV, yrs = [...new Set([...live().map(stDate).filter(Boolean).map(d => +d.slice(0, 4)), +ymd().slice(0, 4), v.y, +v.w.slice(0, 4)])].sort((a, b) => b - a);
@@ -164,7 +175,7 @@ Object.assign(ACT, {
     const a = b.dataset.a, e = b.dataset.b, out = b.dataset.k === 'x';
     const L = live('ticket').filter(r => out ? isDone(r) && inS(r, a, e) : inR(r, a, e)).sort((x, y) => dateOf(y).localeCompare(dateOf(x)) || y.createdAt - x.createdAt);
     const when = a === e ? showDate(a) : `${showDate(a)}～${showDate(e)}`;
-    dialog({ title: `${when} ${out ? '出場' : '開'}的單（${L.length} 筆）`, wide: true, body: L.length ? `<ul class="mini stdl">${L.map(recLi).join('')}</ul><p class="muted small">點標題會打開那一筆；按瀏覽器的上一頁就回到統計。</p>` : '<p>這段期間沒有。</p>', buttons: [] });
+    dialog({ title: `${when} ${out ? '出場' : '開'}的單（${L.length} 筆）`, wide: true, body: L.length ? `${recTable(L)}<p class="muted small">點標題會打開那一筆；按瀏覽器的上一頁就回到統計。</p>` : '<p>這段期間沒有。</p>', buttons: [] });
     setTimeout(() => $$('.stdl a').forEach(x => x.addEventListener('click', () => x.closest('dialog')?.close())), 0);
   },
   stToday() { const t = ymd(); Object.assign(STV, { y: +t.slice(0, 4), m: +t.slice(5, 7), w: monOf(t) }); reStats(); },
@@ -174,7 +185,7 @@ Object.assign(ACT, {
       : k === 'res' ? r.type === 'ticket' && (v === '計畫中／持倉中' ? !isDone(r) : v === '已出場未填結果' ? isDone(r) && !RESULTS.includes(r.f.result) : r.f.result === v) : false)
       .sort((a, c) => dateOf(c).localeCompare(dateOf(a)));
     const name = { type: MODULES[v]?.name, done: '已出場的交易單' }[k] || v;
-    dialog({ title: `${name}（${L.length} 筆）`, wide: true, body: L.length ? `<ul class="mini stdl">${L.map(recLi).join('')}</ul><p class="muted small">點標題會打開那一筆；按瀏覽器的上一頁就回到統計。</p>` : '<p>這段期間沒有。</p>', buttons: [] });
+    dialog({ title: `${name}（${L.length} 筆）`, wide: true, body: L.length ? `${recTable(L)}<p class="muted small">點標題會打開那一筆；按瀏覽器的上一頁就回到統計。</p>` : '<p>這段期間沒有。</p>', buttons: [] });
     setTimeout(() => $$('.stdl a').forEach(a => a.addEventListener('click', () => a.closest('dialog')?.close())), 0);
   }
 });
