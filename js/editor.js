@@ -397,25 +397,26 @@ const MARK_SIZES = { s: ['細', .0022, .018], m: ['中', .004, .027], l: ['粗',
 const markEdge = c => c === 'yellow' ? '#222' : '#fff';
 async function markFig(f, ed) {
   const im = $('img', f); if (!im?.src) return toast('圖片還沒載入，等一下再試', 'bad');
-  const items = []; let color = 'red', size = 'm', tool = 'box', zoom = 1, commit = () => {};
+  const items = [], past = []; const snap = () => past.push(JSON.stringify(items)); let color = 'red', size = 'm', tool = 'box', zoom = 1, commit = () => {};
   const chips = (attr, list, cur) => list.map(([k, html]) => `<button type="button" class="chip mkc ${k === cur ? 'on' : ''}" data-${attr}="${k}" aria-pressed="${k === cur}">${html}</button>`).join('');
-  const { v } = await dialog({ title: '🟥 在圖上畫框、打字', wide: true, buttons: [['ok', '存好', 'pri']],
-    body: `<div class="markbar">${chips('mkt', [['box', '⬜ 畫框'], ['text', '🔤 打字'], ['move', '✋ 移動圖片']], tool)}<i class="mksep"></i>${chips('mkc', Object.entries(MARK_COLORS).map(([k, c]) => [k, `<i style="background:${c[1]}"></i>${c[0]}`]), color)}<i class="mksep"></i>${chips('mks', Object.entries(MARK_SIZES).map(([k, s]) => [k, s[0]]), size)}<i class="mksep"></i><button type="button" class="btn sm" data-mk="out" aria-label="圖片縮小">－</button><span class="mkz">100%</span><button type="button" class="btn sm" data-mk="in" aria-label="圖片放大">＋</button><i class="mksep"></i><button type="button" class="btn sm" data-mk="undo">↶ 復原</button><button type="button" class="btn sm" data-mk="clear">全部清除</button></div><div class="markview"><div class="crop mark"><img src="${im.src}" alt="要畫框的圖片" draggable="false"></div></div><p class="mkn muted small"></p>`,
+  const { v } = await dialog({ title: '🟥 在圖上畫框、畫線、打字', wide: true, buttons: [['ok', '存好', 'pri']],
+    body: `<div class="markbar">${chips('mkt', [['box', '⬜ 畫框'], ['line', '📏 畫線'], ['text', '🔤 打字'], ['move', '✋ 移動圖片']], tool)}<i class="mksep"></i>${chips('mkc', Object.entries(MARK_COLORS).map(([k, c]) => [k, `<i style="background:${c[1]}"></i>${c[0]}`]), color)}<i class="mksep"></i>${chips('mks', Object.entries(MARK_SIZES).map(([k, s]) => [k, s[0]]), size)}<i class="mksep"></i><button type="button" class="btn sm" data-mk="out" aria-label="圖片縮小">－</button><span class="mkz">100%</span><button type="button" class="btn sm" data-mk="in" aria-label="圖片放大">＋</button><i class="mksep"></i><button type="button" class="btn sm" data-mk="undo">↶ 復原</button><button type="button" class="btn sm" data-mk="clear">全部清除</button></div><div class="markview"><div class="crop mark"><img src="${im.src}" alt="要畫框的圖片" draggable="false"></div></div><p class="mkn muted small"></p>`,
     onOpen(d) {
       d.classList.add('markdlg');
       const view = $('.markview', d), wrap = $('.mark', d), pic = $('img', wrap), n = $('.mkn', d);
       const long = () => Math.max(pic.clientWidth, pic.clientHeight);
-      const help = { box: '按住拖曳就畫出一個框。', text: '在圖片上點一下就能打字，按 Enter 完成；點已經打好的字可以修改。', move: '拖曳或捲動來看圖片的其他地方，這時不會畫到。' };
+      const help = { box: '按住拖曳就畫出一個框。打好的字可以按住拖曳搬位置。', line: '按住從起點拖到終點就畫出一條線（接近水平、垂直會自動拉直）。打好的字可以拖曳搬位置。', text: '點一下圖片打字，按 Enter 完成；點字可以修改，按住拖曳可以搬位置。', move: '拖曳或捲動來看圖片的其他地方，這時不會畫到。' };
       const draw = () => {
-        $$('.mkbox,.mktext', wrap).forEach(x => x.remove());
+        $$('.mkbox,.mkline,.mktext', wrap).forEach(x => x.remove());
         items.forEach((b, i) => {
           const el = document.createElement('div'), s = MARK_SIZES[b.s];
-          if (b.t === undefined) { el.className = 'mkbox'; Object.assign(el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%', borderColor: MARK_COLORS[b.c][1], borderWidth: Math.max(1, long() * s[1]) + 'px' }); }
+          if (b.x2 !== undefined) { const W = pic.clientWidth, H = pic.clientHeight, dx = (b.x2 - b.x) * W, dy = (b.y2 - b.y) * H, h = Math.max(1.5, long() * s[1]); el.className = 'mkline'; Object.assign(el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: Math.hypot(dx, dy) + 'px', height: h + 'px', marginTop: -h / 2 + 'px', background: MARK_COLORS[b.c][1], transform: `rotate(${Math.atan2(dy, dx)}rad)` }); }
+          else if (b.t === undefined) { el.className = 'mkbox'; Object.assign(el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%', borderColor: MARK_COLORS[b.c][1], borderWidth: Math.max(1, long() * s[1]) + 'px' }); }
           else { el.className = 'mktext'; el.textContent = b.t; el.dataset.i = i; const px = long() * s[2]; Object.assign(el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', fontSize: px + 'px', color: MARK_COLORS[b.c][1], webkitTextStroke: px * .18 + 'px ' + markEdge(b.c) }); }
           wrap.append(el);
         });
-        const nb = items.filter(b => b.t === undefined).length, nt = items.length - nb;
-        n.textContent = help[tool] + (items.length ? `（已畫 ${nb} 個框、${nt} 段字）` : '');
+        const nt = items.filter(b => b.t !== undefined).length, nl = items.filter(b => b.x2 !== undefined).length, nb = items.length - nt - nl;
+        n.textContent = help[tool] + (items.length ? `（已畫 ${nb} 個框、${nl} 條線、${nt} 段字）` : '');
       };
       /* 100% ＝整張圖剛好放進視窗 */
       const fit = () => { if (!pic.naturalWidth) return; const w = Math.min(view.clientWidth, view.clientHeight * pic.naturalWidth / pic.naturalHeight); wrap.style.width = Math.floor(w * zoom) + 'px'; $('.mkz', d).textContent = Math.round(zoom * 100) + '%'; draw(); };
@@ -428,7 +429,7 @@ async function markFig(f, ed) {
         if ((c = e.target.closest('[data-mkt]'))) { tool = c.dataset.mkt; pick('mkt', c); wrap.dataset.tool = tool; draw(); return; }
         const m = e.target.closest('[data-mk]'); if (!m) return;
         if (m.dataset.mk === 'in' || m.dataset.mk === 'out') { zoom = Math.max(1, Math.min(4, zoom + (m.dataset.mk === 'in' ? .5 : -.5))); return fit(); }
-        if (m.dataset.mk === 'undo') items.pop(); else items.length = 0; draw();
+        if (m.dataset.mk === 'undo') { if (past.length) items.splice(0, items.length, ...JSON.parse(past.pop())); } else { snap(); items.length = 0; } draw();
       });
       let M = null; const cl = a => Math.max(0, Math.min(1, a));
       const pt = e => { const r = pic.getBoundingClientRect(); return { x: cl((e.clientX - r.left) / r.width), y: cl((e.clientY - r.top) / r.height) }; };
@@ -444,7 +445,7 @@ async function markFig(f, ed) {
           inp.style.width = w + 'px'; inp.style.left = left + 'px'; p = { x: left / W, y: p.y };
         };
         const end = keep => { if (done) return; done = true; commit = () => {}; const t = inp.value.trim(); inp.remove();
-          if (keep && t) { if (old) old.t = t; else items.push({ t, x: p.x, y: p.y, c, s }); } else if (keep && old) items.splice(items.indexOf(old), 1);
+          if (keep && t) { if (!old || old.t !== t) snap(); if (old) old.t = t; else items.push({ t, x: p.x, y: p.y, c, s }); } else if (keep && old) { snap(); items.splice(items.indexOf(old), 1); }
           draw(); };
         commit = () => end(true);
         inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
@@ -452,15 +453,40 @@ async function markFig(f, ed) {
         wrap.append(inp);
         inp.addEventListener('input', place); place(); inp.focus({ preventScroll: true });
       };
+      /* 按在打好的字上拖曳＝搬位置；沒有移動的點一下，在「打字」工具是修改 */
+      let D = null, dragged = false;
       wrap.addEventListener('click', e => {
+        if (dragged) { dragged = false; return; }
         if (tool !== 'text' || e.target.closest('.mkinput')) return;
         const t = e.target.closest('.mktext'), old = t && items[+t.dataset.i];
         if (t) t.remove();
         typeAt(old ? { x: old.x, y: old.y } : pt(e), old);
       });
-      wrap.addEventListener('pointerdown', e => { if (tool !== 'box') return; e.preventDefault(); const p = pt(e); M = { p, b: { x: p.x, y: p.y, w: 0, h: 0, c: color, s: size } }; items.push(M.b); wrap.setPointerCapture(e.pointerId); draw(); });
-      wrap.addEventListener('pointermove', e => { if (!M) return; const p = pt(e); Object.assign(M.b, { x: Math.min(M.p.x, p.x), y: Math.min(M.p.y, p.y), w: Math.abs(p.x - M.p.x), h: Math.abs(p.y - M.p.y) }); draw(); });
-      const up = () => { if (M && (M.b.w * pic.clientWidth < 4 || M.b.h * pic.clientHeight < 4)) items.splice(items.indexOf(M.b), 1); M = null; draw(); };
+      wrap.addEventListener('pointerdown', e => {
+        dragged = false;
+        if (tool === 'move' || e.target.closest('.mkinput')) return;
+        const t = e.target.closest('.mktext');
+        if (t) { const it = items[+t.dataset.i], w = t.offsetWidth / pic.clientWidth, h = t.offsetHeight / pic.clientHeight; e.preventDefault(); D = { it, p: pt(e), x: it.x, y: it.y, w, h, sx: e.clientX, sy: e.clientY, on: false }; return; }
+        if (tool === 'text') return;
+        e.preventDefault(); const p = pt(e), at = { x: p.x, y: p.y, c: color, s: size };
+        snap(); M = { p, b: tool === 'line' ? { ...at, x2: p.x, y2: p.y } : { ...at, w: 0, h: 0 } }; items.push(M.b); wrap.setPointerCapture(e.pointerId); draw();
+      });
+      wrap.addEventListener('pointermove', e => {
+        if (D) {
+          if (!D.on && Math.hypot(e.clientX - D.sx, e.clientY - D.sy) < 5) return;
+          if (!D.on) { snap(); D.on = true; wrap.setPointerCapture(e.pointerId); }
+          const p = pt(e); D.it.x = Math.max(0, Math.min(1 - D.w, D.x + p.x - D.p.x)); D.it.y = Math.max(0, Math.min(1 - D.h, D.y + p.y - D.p.y)); return draw();
+        }
+        if (!M) return; const p = pt(e);
+        if (M.b.x2 === undefined) Object.assign(M.b, { x: Math.min(M.p.x, p.x), y: Math.min(M.p.y, p.y), w: Math.abs(p.x - M.p.x), h: Math.abs(p.y - M.p.y) });
+        else { const dx = Math.abs(p.x - M.p.x) * pic.clientWidth, dy = Math.abs(p.y - M.p.y) * pic.clientHeight; M.b.x2 = dx < dy * .07 ? M.p.x : p.x; M.b.y2 = dy < dx * .07 ? M.p.y : p.y; }
+        draw();
+      });
+      const up = () => {
+        if (D) { dragged = D.on; D = null; }
+        if (M) { const b = M.b, W = pic.clientWidth, H = pic.clientHeight, tiny = b.x2 === undefined ? b.w * W < 4 || b.h * H < 4 : Math.hypot((b.x2 - b.x) * W, (b.y2 - b.y) * H) < 6; if (tiny) { items.splice(items.indexOf(b), 1); past.pop(); } M = null; }
+        draw();
+      };
       wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
     } });
   commit(); // 字打到一半就按「存好」也算
@@ -472,7 +498,8 @@ async function markFig(f, ed) {
     const font = getComputedStyle(document.body).fontFamily;
     for (const b of items) {
       const s = MARK_SIZES[b.s];
-      if (b.t === undefined) { const L = Math.max(1, Math.round(Math.max(W, H) * s[1])); x.lineWidth = L; x.strokeStyle = MARK_COLORS[b.c][1]; x.strokeRect(b.x * W + L / 2, b.y * H + L / 2, Math.max(1, b.w * W - L), Math.max(1, b.h * H - L)); }
+      if (b.x2 !== undefined) { x.lineWidth = Math.max(1.5, Math.round(Math.max(W, H) * s[1])); x.strokeStyle = MARK_COLORS[b.c][1]; x.lineCap = 'round'; x.beginPath(); x.moveTo(b.x * W, b.y * H); x.lineTo(b.x2 * W, b.y2 * H); x.stroke(); }
+      else if (b.t === undefined) { const L = Math.max(1, Math.round(Math.max(W, H) * s[1])); x.lineWidth = L; x.strokeStyle = MARK_COLORS[b.c][1]; x.strokeRect(b.x * W + L / 2, b.y * H + L / 2, Math.max(1, b.w * W - L), Math.max(1, b.h * H - L)); }
       else { const px = Math.max(10, Math.round(Math.max(W, H) * s[2])); x.font = `bold ${px}px ${font}`; x.textBaseline = 'top'; x.lineWidth = px * .18; x.strokeStyle = markEdge(b.c); x.strokeText(b.t, b.x * W, b.y * H + px * .1); x.fillStyle = MARK_COLORS[b.c][1]; x.fillText(b.t, b.x * W, b.y * H + px * .1); }
     }
     const old = await dbGet('files', f.dataset.fid).catch(() => null), type = old?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', blob = await new Promise(r => c.toBlob(r, type, .92));

@@ -80,6 +80,13 @@ function figScale() {
   try { if (E > 200) localStorage.setItem('casevora-edw', String(Math.round(E))); else E = +localStorage.getItem('casevora-edw') || 0; } catch { }
   return E > 1000 ? 1000 / E : 1;
 }
+function breakAfterNotice(out) {
+  const yellow = k => (k.runs || []).filter(x => x.t.trim()).every(x => { const h = hexOf(x.bg); if (!h) return false; const [R, G, B] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); return R > 220 && G > 190 && B < 130; });
+  const tip = out.findIndex(k => k.rich && /^[\s*＊]*提醒/.test((k.runs || []).map(x => x.t).join('')));
+  let at = out.findIndex((k, i) => i > tip && k.rich && (k.t === 'h2' || (/^(h3|p)$/.test(k.t) && yellow(k))));
+  if (at < 0 && tip >= 0 && tip < out.length - 1) at = tip + 1;
+  if (at > 0 && out[at - 1].t !== 'pb' && out[at].t !== 'pb') out.splice(at, 0, { t: 'pb' });
+}
 async function recBlocks(r) {
   const K = figScale();
   const box = document.createElement('div'); box.dataset.exp = '1'; box.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px'; box.innerHTML = docHTML(r, true); document.body.append(box);
@@ -126,6 +133,7 @@ async function recBlocks(r) {
   walk(box.firstElementChild || box);
   const sub = [showDate(r.f[M.dateKey]), M.name, r.f.cat, ...M.metaKeys.map(k => r.f[k])].filter(Boolean).join('　');
   if (out[0]?.t === 'h1') out[0].sub = sub; else out.unshift({ t: 'h1', runs: [{ t: titleOf(r), b: true }], sub });
+  if (r.type === 'live') breakAfterNotice(out);
   box.remove(); return { r, blocks: out };
 }
 
