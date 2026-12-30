@@ -93,6 +93,19 @@ async function recBlocks(r) {
   $$('details', box).forEach(d => d.open = true); await hydrate(box);
   await Promise.all($$('img', box).map(i => i.decode ? i.decode().catch(() => {}) : null));
   const out = [], M = MODULES[r.type];
+  /* 筆記裡瀏覽器自己產生的結構（整篇包在一個框裡、清單包在標題裡、字直接夾在框裡）先整理好，匯出才不會漏字或少了螢光 */
+  const BLK = /^(P|DIV|H[1-6]|OL|UL|LI|TABLE|FIGURE|BLOCKQUOTE|PRE|HR|DETAILS|SECTION)$/;
+  const isB = n => n.nodeType === 1 && (BLK.test(n.tagName) || n.classList.contains('figrow'));
+  $$('.reader', box).forEach(rd => {
+    $$('h1,h2,h3,h4,h5,h6', rd).filter(h => [...h.children].some(isB)).forEach(h => { const d = document.createElement('div'); d.append(...h.childNodes); h.replaceWith(d); });
+    [rd, ...$$('div,blockquote,section', rd)].forEach(el => {
+      if (el !== rd && el.closest('figure,table,.figrow')) return;
+      const kids = [...el.childNodes]; if (!kids.some(isB)) return;
+      let g = [];
+      const done = () => { if (g.some(n => n.nodeType === 3 ? n.nodeValue.replace(/[\s\u00a0]/g, '') : n.tagName !== 'BR' && (n.textContent.replace(/[\s\u00a0]/g, '') || n.querySelector?.('img')))) { const q = document.createElement('p'); g[0].before(q); q.append(...g); } g = []; };
+      for (const n of kids) { if (isB(n)) done(); else g.push(n); } done();
+    });
+  });
   const runs = (el, b0 = false) => { const rs = []; const walk = (n, st) => { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = c.nodeValue.replace(/[ \t\r\n]+/g, ' '); if (t) rs.push({ ...st, t }); } else if (c.nodeType === 1) { if (c.tagName === 'BR') rs.push({ ...st, t: '\n' }); else if (!/^(IMG|FIGURE|UL|OL|TABLE|BUTTON|INPUT|SELECT)$/.test(c.tagName)) {
     const s2 = { ...st }, cs = c.style || {}, fw = cs.fontWeight || '';
     if (/^(B|STRONG|TH)$/.test(c.tagName) || /bold|[6-9]00/.test(fw)) s2.b = true; if (/^(normal|[1-4]00)$/.test(fw)) s2.b = false;
@@ -126,8 +139,8 @@ async function recBlocks(r) {
       else if (tg === 'FIGURE') img($('img', c), c.classList.contains('gpic') ? (c.closest('.bigpics') ? 100 : 60) : +c.dataset.w || 100, $('figcaption', c)?.textContent || $('img', c)?.alt?.replace(/^筆記圖片$/, '') || '', c.dataset.align, c.classList.contains('gpic'));
       else if (tg === 'IMG') img(c);
       else if (/^(BUTTON|INPUT|SELECT|SCRIPT|STYLE)$/.test(tg)) continue;
-      else if (c.children.length) walk(c, lvl);
-      else push('p', c);
+      else if ([...c.children].some(isB)) walk(c, lvl);
+      else { push('p', c); $$('img', c).forEach(i => img(i)); } // 只有文字的框（例如整行螢光的幣種）當成一段，顏色和螢光都留著
     }
   };
   walk(box.firstElementChild || box);
@@ -220,7 +233,8 @@ async function buildPdf(recs) {
     return parts.filter(Boolean).join('　｜　');
   };
   const newPage = (mode = 'fresh') => {
-    flush(); LK = []; IM = []; open = true; x.drawImage(base, 0, 0); x.textBaseline = 'top'; y = MT;
+    flush(); LK = []; IM = []; open = true; x.drawImage(base, 0, 0); y = MT;
+    x.font = `400 ${8.5 * S}px ${FAM}`; x.fillStyle = '#8c8c8c'; x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.fillText('交易學習Notes', (297.5 - 4) * S, (842 - 30) * S); x.textAlign = 'left'; x.textBaseline = 'top'; // 頁尾的中文畫在頁面上，頁碼由 PDF 寫
     let h = crumbs(mode); if (!h) return;
     x.font = `700 ${10 * S}px ${FAM}`; while (h.length > 4 && x.measureText(h).width > CW) h = h.slice(0, -2) + '…';
     x.fillStyle = '#9a6b2f'; x.fillText(h, MX, 34 * S); x.fillStyle = '#ecd9b8'; x.fillRect(MX, 50 * S, CW, 1 * S);
@@ -285,7 +299,7 @@ async function buildPdf(recs) {
       else if (k.t === 'h2' && k.rich) { if (y + 110 * S > PH - MB) newPage('fresh'); y += 4 * S; text(k.runs, { gap: 4, al: k.al }); }
       else if (k.t === 'h2') { if (y + 110 * S > PH - MB) newPage('fresh'); y += 6 * S; text([{ t: kt.trim(), b: true }], { sz: 19, lh: 1.4, color: mc, gap: 2 }); x.fillStyle = mc; x.fillRect(MX, y, CW, 1.5 * S); y += 8 * S; }
       else if (k.t === 'h3') text(k.runs, { gap: 3, keep: 40 * S, al: k.al });
-      else if (k.t === 'p') text(k.runs, { al: k.al });
+      else if (k.t === 'p') text(k.runs, { al: k.al, keep: mark ? 60 * S : 0 }); // 幣種、小標不要孤零零留在頁尾
       else if (k.t === 'li') text(k.runs, { indent: 18 + k.lvl * 16, mark: k.mark, gap: 3 });
       else if (k.t === 'kv') text([{ t: k.k + '：', b: true }, ...linkRuns([{ t: k.v }])], { gap: 3, color: ink });
       else if (k.t === 'row') {
@@ -346,8 +360,8 @@ function pdfFromJpegs(jpgs, w, h, links = [], imgs = [], data = null) {
   obj(2, () => add(`<< /Type /Pages /Kids [${plan.map(P => `${P.page} 0 R`).join(' ')}] /Count ${N} >>`));
   plan.forEach((P, i) => {
     const ex = imgs[i] || [];
-    const foot = `交易學習Notes  ${i + 1} / ${N}`;
-    const cs = `q 595 0 0 842 0 0 cm /Im0 Do Q BT /F1 8.5 Tf 0.55 g ${(297.5 - foot.length * 2.2).toFixed(1)} 30 Td (${foot}) Tj ET` + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
+    const foot = `${i + 1} / ${N}`; // PDF 內建字型沒有中文，這裡只寫頁碼
+    const cs = `q 595 0 0 842 0 0 cm /Im0 Do Q BT /F1 8.5 Tf 0.55 g ${(297.5 + 4).toFixed(1)} 30 Td (${foot}) Tj ET` + ex.map((e, k) => ` q ${e.w.toFixed(2)} 0 0 ${e.h.toFixed(2)} ${e.x.toFixed(2)} ${e.y.toFixed(2)} cm /Im${k + 1} Do Q`).join('');
     const xo = `/Im0 ${P.bg} 0 R` + P.ex.map((n, k) => ` /Im${k + 1} ${n} 0 R`).join('');
     obj(P.page, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << ${xo} >> >> /Contents ${P.cont} 0 R${annots(links[i])} >>`));
     obj(P.cont, () => add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
