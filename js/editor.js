@@ -157,9 +157,30 @@ function caretUnder(nodes, ed) {
   const f = (nodes || []).filter(n => n.isConnected && n.nodeType === 1 && (n.nodeName === 'FIGURE' || n.classList.contains('figrow'))).pop();
   if (!f || f.closest('li') || !ed?.isConnected) return; leaveFig(f.closest('.figrow') || f, ed, false);
 }
+/* 找游標所在的那一行（最近的段落或標題），圖片放在它下面；
+   整段被包在一個大框裡、或好幾行擠在同一段（用換行隔開）時，也只放在游標那一行下面，不會跑到最下面 */
+function caretTop(ed) {
+  const sl = getSelection(); if (!sl.rangeCount) return null; let n = sl.anchorNode; const off = sl.anchorOffset;
+  if (!n || !ed.contains(n)) return null;
+  if (n.nodeType === 1 && !/^(P|H[1-6]|LI)$/.test(n.tagName) && n.childNodes.length) { const c = n.childNodes[off - 1]; if (c) n = c; else if (n === ed) return { start: true }; else n = n.firstChild; }
+  if (n === ed) return null;
+  const BLK = /^(P|H[1-6]|DIV|BLOCKQUOTE|PRE|OL|UL|TABLE|FIGURE|HR)$/;
+  let b = n.nodeType === 1 ? n : n.parentNode;
+  while (b && b !== ed && !BLK.test(b.tagName)) b = b.parentNode;
+  if (!b || b === ed) { let t = n; while (t.parentNode !== ed) t = t.parentNode; return { after: t }; }
+  const fr = b.closest('.figrow'); if (fr && ed.contains(fr)) return { after: fr };
+  const tb = b.closest('table'); if (tb && ed.contains(tb)) b = tb;
+  if (/^(P|DIV|H[1-6])$/.test(b.tagName) && !b.querySelector('p,div,h1,h2,h3,h4,h5,h6,ol,ul,table,figure')) {
+    const at = document.createRange(); at.setStart(sl.anchorNode, off);
+    const br = [...b.querySelectorAll('br')].find(x => at.comparePoint(x, 0) >= 0);
+    if (br) { const tail = document.createRange(); tail.setStartAfter(br); tail.setEndAfter(b.lastChild); const frag = tail.cloneContents(); const box = document.createElement('div'); box.append(frag);
+      if (box.textContent.trim() || box.querySelector('img')) { tail.deleteContents(); br.remove(); const nb = b.cloneNode(false); nb.removeAttribute('id'); nb.append(...box.childNodes); b.after(nb); } }
+  }
+  return { after: b };
+}
 function insertBlock(html, ed = CUR, ref) {
   let top = ref;
-  if (!top) { const sl = getSelection(); let n = sl.anchorNode; if (n === ed) { top = ed.childNodes[sl.anchorOffset - 1] || null; if (!top && ed.firstChild) { const box0 = document.createElement('div'); box0.innerHTML = html; const ns = [...box0.childNodes]; ed.prepend(...ns); prepFigs(ed); hydrate(ed); edChanged(ed); return ns; } } else if (n && ed.contains(n)) { while (n.parentNode !== ed) n = n.parentNode; top = n; } } // 游標夾在兩段中間時也放在游標那裡，不會跑到最下面
+  if (!top) { const c = caretTop(ed); if (c?.start) { const box0 = document.createElement('div'); box0.innerHTML = html; const ns = [...box0.childNodes]; ed.prepend(...ns); prepFigs(ed); hydrate(ed); edChanged(ed); return ns; } top = c?.after || null; }
   // 游標在清單中間時，把清單從這一項拆開，圖片才能放在兩項之間，編號會接續
   const li = !ref && top?.nodeType === 1 && /^(OL|UL)$/.test(top.tagName) && caretEl()?.closest('li');
   const box = document.createElement('div'); box.innerHTML = html; const nodes = [...box.childNodes];
