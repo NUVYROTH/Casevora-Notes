@@ -159,7 +159,7 @@ function caretUnder(nodes, ed) {
 }
 function insertBlock(html, ed = CUR, ref) {
   let top = ref;
-  if (!top) { let n = getSelection().anchorNode; if (n && ed.contains(n) && n !== ed) { while (n.parentNode !== ed) n = n.parentNode; top = n; } }
+  if (!top) { const sl = getSelection(); let n = sl.anchorNode; if (n === ed) { top = ed.childNodes[sl.anchorOffset - 1] || null; if (!top && ed.firstChild) { const box0 = document.createElement('div'); box0.innerHTML = html; const ns = [...box0.childNodes]; ed.prepend(...ns); prepFigs(ed); hydrate(ed); edChanged(ed); return ns; } } else if (n && ed.contains(n)) { while (n.parentNode !== ed) n = n.parentNode; top = n; } } // 游標夾在兩段中間時也放在游標那裡，不會跑到最下面
   // 游標在清單中間時，把清單從這一項拆開，圖片才能放在兩項之間，編號會接續
   const li = !ref && top?.nodeType === 1 && /^(OL|UL)$/.test(top.tagName) && caretEl()?.closest('li');
   const box = document.createElement('div'); box.innerHTML = html; const nodes = [...box.childNodes];
@@ -176,8 +176,11 @@ function insertBlock(html, ed = CUR, ref) {
 const caretIn = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
 
 async function insertImages(files, ed = CUR, ref) {
+  /* 先記住貼上當下的游標位置：圖片壓縮存檔要一點時間，這段時間游標可能被移走，圖就會跑到筆記最下面 */
+  const s0 = getSelection(), keep = ref ? null : s0.rangeCount && ed?.contains(s0.anchorNode) ? s0.getRangeAt(0).cloneRange() : RNG && ed?.contains(RNG.startContainer) ? RNG.cloneRange() : null;
   const done = await storeFiles(files, true); if (!done.length) return;
   if (!ed || !ed.isConnected) return;
+  if (keep && keep.startContainer.isConnected && ed.contains(keep.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(keep); }
   caretUnder(insertBlock(done.map(figHTML).join(''), ed, ref), ed); toast(`已插入 ${done.length} 張圖片`);
 }
 /* 往上找同一段落的上一個編號清單；遇到大小標題、分隔線、整行螢光的幣種標題就停，那裡重新從 1 開始 */
